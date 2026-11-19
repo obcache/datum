@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 2,
+  "stack": "vscode-extension",
+  "platform": "desktop",
+  "theme": "vscode-dark",
+  "density": "dense",
+  "layout": "workspace",
+  "primarySurface": "mixed",
+  "overlays": "pinned",
+  "chrome": "native",
+  "scrollbars": "themed",
+  "tray": "none",
+  "branding": "generate",
+  "iconStates": "states",
+  "visualStyle": "utilitarian",
+  "settings": "persisted",
+  "storage": "json",
+  "users": "single",
+  "authentication": "none",
+  "authorization": "none",
+  "adminSetup": "none",
+  "adminUsername": "",
+  "deployment": "desktop",
+  "packaging": "vsix",
+  "interchange": "json",
+  "connectivity": "offline",
+  "testing": "standard",
+  "notes": "",
+  "integrations": {
+    "sqliteProvider": "auto"
+  },
+  "architecture": {
+    "applicationType": "plugin",
+    "hosting": "none",
+    "databaseAvailability": "none",
+    "selection": "preset",
+    "presetId": "vscode-extension",
+    "frontend": "vscode",
+    "backend": "none",
+    "database": "json",
+    "connection": "embedded",
+    "capabilitiesAssumed": false
+  },
+  "builder": {
+    "serverConstraints": {
+      "enabled": false,
+      "hosting": "flexible",
+      "databases": "both"
+    },
+    "advisories": []
+  },
+  "resolvedIntegrations": {
+    "schemaVersion": 1,
+    "sqlite": null,
+    "decisions": []
+  }
+}
