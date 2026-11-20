@@ -5,7 +5,7 @@
   "theme": "vscode-dark",
   "density": "dense",
   "layout": "workspace",
-  "primarySurface": "mixed",
+  "primarySurface": "forms",
   "overlays": "pinned",
   "chrome": "native",
   "scrollbars": "themed",

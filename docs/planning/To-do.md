@@ -1,29 +1,40 @@
 # Project Plan And To-Do
 
-This file is the planning mechanism for active work. Keep it current enough that a new developer or a fresh chat session can understand the next move without reconstructing the whole project history.
-
 ## Current Objective
 
-- [ ] Define the first concrete project objective.
+- [ ] Diagnose the reported GitHub creation failure and fix metadata/diagnostics
+  and the builder's notification-dependent Creating state.
 
 ## Next Actions
 
-- [ ] Replace this starter checklist with actionable tasks.
-- [ ] Add acceptance criteria for the first milestone.
-- [ ] Link important decisions back to `docs/dev-ledger.md`.
-- [ ] Once the app stack is selected, update `tools/project-mgmt/version-sync.js` for stack-specific version files.
-- [ ] Review `docs/PROJECT_FOUNDATION.md` and implement the user's requested functionality within its selected environment.
-- [ ] Evaluate the initial functional request, resolve necessary ambiguities, and expand `PROJECT_FUNCTIONALITY.md` before substantial implementation.
-- [ ] After finalizing the structure, reconcile package.json, manifest.json and docs with the implemented layout and commands.
+- [x] Inspect the screenshot and preserved milkyWay metadata read-only: description
+  contains LF at character 80; GitHub formatter drops structured validation errors.
+- [ ] Normalize remote descriptions and preserve HTTP/field/request diagnostics.
+- [ ] Release the creation lock without waiting for notification dismissal.
+- [ ] Add regression tests, rebuild the VSIX and document safe recovery.
+
+## Completed Import
+
+- [x] Review startup scaffold and source repository; establish PROJECT_FUNCTIONALITY.md.
+- [x] Import implementation, tests, runtime resources and canonical generator guidance.
+- [x] Apply Datum identity and adapt local creation, JSON interchange and packaging.
+- [x] Reconcile version tools, foundation, manifest and public/developer docs.
+- [x] Validate type checks, 46 tests, five rendered widths and packaged VSIX.
+- [x] Record results and generate a durable handoff.
 
 ## Backlog
 
-- [ ] Capture future ideas here until they are promoted into Current Objective or Next Actions.
+- [ ] Choose a public distribution license and Marketplace publisher before publishing.
+- [ ] Exercise authenticated GitHub creation/recovery and macOS/Linux installation
+  before cross-platform public release (see docs/manual-qa.md).
 
 ## Risks And Questions
 
-- [ ] List unresolved assumptions, external dependencies, and decisions needed.
+- Live GitHub publication requires an authenticated VS Code session and explicit
+  user action; migration validation must not create a remote repository.
+- Preserve creation-time seed hashes as historical provenance, not current hashes.
 
 ## Done
 
-- [x] Initial planning file created.
+- [x] Import Reponator as Datum within the existing VS Code/offline-first framework.
+- [x] Initial project-management scaffold created by Reponator 0.5.0.

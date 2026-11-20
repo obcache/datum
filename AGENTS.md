@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This repository was initialized with Reponator. Before making changes, review the project-management scaffold so the work stays aligned with the project record.
+Datum was initialized with Reponator 0.5.0 and now carries the successor generator. Before making changes, review the project-management scaffold so the work stays aligned with the project record.
 
 ## Foundation In Startup Context
 
@@ -30,7 +30,7 @@ This repository was initialized with Reponator. Before making changes, review th
 - theme: VS Code-inspired dark
 - density: Dense information workspace
 - layout: Resizable workspace with collapsible panels
-- primarySurface: Choose from application functionality
+- primarySurface: Form / task-first workspace
 - overlays: Pinnable in-window detail popovers
 - chrome: Native titlebar and controls
 - scrollbars: Themed scrollbars and form controls
@@ -87,6 +87,7 @@ Read these files at the start of a new coding session:
 - `docs/planning/To-do.md`
 - `docs/dev-ledger.md`
 - Relevant files under `docs/developer/`
+- `docs/developer/migration.md` for the Reponator import and framework adaptations
 - `docs/user/UserGuide.md` when work affects user-facing behavior
 
 ## Working Practice
@@ -111,4 +112,9 @@ as later requests refine the product.
 
 ## Versioning
 
-The initial version tooling updates common locations only. After the datum app stack and layout are finalized, inspect all first-party version locations and update `tools/project-mgmt/version-sync.js`, `version-show.js`, and related package scripts. Exclude third-party modules and libraries. Validate that patch, minor and major bumps synchronize the intended files.
+Datum's version inventory is defined in `tools/project-mgmt/datum-version.js`:
+root package.json, package-lock.json (top-level and root package) and VERSION.
+The runtime generator version and VSIX filename derive from package.json. Keep
+historical seed provenance and generated-project template versions independent.
+When the layout changes, update version-sync.js/version-show.js and validate patch,
+minor and major bumps in disposable copies, excluding third-party code.

@@ -1,18 +1,24 @@
 # Build Guide
 
-## Purpose
+Use Node.js 22.13.14+ with npm and Git on PATH. Desktop VS Code 1.95+ hosts Datum.
 
-Document the project-specific process here.
+- npm ci installs development tooling from package-lock.json.
+- npm run check type-checks the extension and browser bundle separately.
+- npm run build compiles TypeScript, bundles the webview with Lucide and copies
+  resources into dist/assets; it also rasterizes the vector extension logo.
+- npm run dev watches TypeScript, the webview and resource assets. Use F5 with the
+  provided launch configuration to open an Extension Development Host.
+- npm run package validates runtime assets and creates dist/datum-<version>.vsix.
+- npm run deploy:check checks assets, versions and representative generation.
 
-## Prerequisites
+src/ is implementation source. resources/docs contains generator doctrine;
+resources/inno contains target-project helpers; resources/builder contains CSS;
+resources/brand contains idle/active/warning vector marks. dist/ contains the only
+shipped runtime assets. The package allowlist excludes source, development tools,
+tests, maps, local data and nested VSIX archives. No runtime npm dependencies or
+standalone Node installation are needed by an installed Datum extension.
 
-- Node.js and npm for project-management scripts.
-- Git for source control.
-
-## Commands
-
-Add concrete commands once the implementation stack is selected.
-
-## Notes
-
-Keep developer-facing details here rather than overloading the public README.
+Canonical developer guidance for Datum lives under docs/developer. Generator
+guidance under resources/docs is intentionally separate; reconcile shared principles
+when editing either copy. Rebuild after changing resources. New target applications
+still get explicit placeholder build commands until their own implementation.

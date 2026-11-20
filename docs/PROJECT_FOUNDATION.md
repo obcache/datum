@@ -1,4 +1,4 @@
-# datum: Project Foundation
+# Datum: Project Foundation
 
 These selections were supplied through Reponator's project builder. They define
 the implementation environment. The user's feature request supplies application
@@ -30,7 +30,7 @@ functionality. Scaffolding these decisions does not implement an application or 
 - theme: VS Code-inspired dark
 - density: Dense information workspace
 - layout: Resizable workspace with collapsible panels
-- primarySurface: Choose from application functionality
+- primarySurface: Form / task-first workspace
 - overlays: Pinnable in-window detail popovers
 - chrome: Native titlebar and controls
 - scrollbars: Themed scrollbars and form controls
@@ -66,43 +66,47 @@ No maintenance advisories matched this configuration.
 
 ## Application Branding
 
-- Display name: datum
+- Display name: Datum
 - Tagline: Builder wizard-generated project specifications provide a Durable Context Framework to reduce drift
 
-## Administrator Bootstrap
+## Trusted Ownership And Delivery
 
-- Initial admin username / identity: Not applicable
-- Credentials: No bootstrap password is stored.
-- Application-managed passwords must be hashed and bootstrap enrollment disabled
-  after first use. Require rotation of a supplied bootstrap password.
-- External identity uses an allowlisted subject/group; do not grant admin to arbitrary SSO users.
+Datum has no application login, role system, administrator bootstrap, hosted API
+or database. GitHub authentication is an optional VS Code integration selected
+explicitly at creation or publishing recovery. Local creation operates offline.
 
-## Delivery And Data Boundaries
+The trusted extension host owns local JSON/filesystem, Git and credentials. The
+webview uses a validated message bridge with a restrictive local-asset CSP and no
+network or Node access. Persistent settings/drafts remain outside the VSIX.
+Versioned JSON configuration import/export excludes passwords and resets publish
+consent. Generated projects may select other architectures; those choices do not
+change Datum's own runtime.
 
-Use package.json as the command surface and dist/ as the distribution boundary.
-Keep mutable user data outside the installed application. Use migrations for
-relational data, and test backup/restore. Shared databases live behind a trusted
-server API; desktop/browser clients must not contain database credentials.
-Electron implementations isolate the renderer from Node with a typed preload
-bridge and validated IPC. Any settings, tray, icon and overlay decisions above
-are foundation preferences; feature-specific behavior comes from the user request.
+package.json is the command surface. TypeScript modules, the bundled UI, CSS,
+vector/raster branding and all generator templates are built under dist/.
+The only installer is dist/datum-<version>.vsix. No Electron, Inno or separate
+launcher/tray process ships with Datum. Native VS Code controls host the builder;
+its review panel supports persistent width and visibility controls.
 
 ## Additional User Constraints
 
-None recorded.
+Import the original Reponator implementation read-only, rebrand the successor as
+Datum and adapt incompatible components to this foundation. The graphical builder
+and review establish a form/task-first primary surface. See PROJECT_FUNCTIONALITY.md
+and docs/developer/migration.md for the complete scope and deviations.
 
-## Implementation Handoff
+## Implemented Structure
 
-1. Read AGENTS.md and the startup documents before designing application behavior.
-2. Evaluate the user's initial functional prompts, resolve necessary ambiguities and
-   write the expanded scope, workflows and acceptance criteria in PROJECT_FUNCTIONALITY.md.
-3. Implement the functional specification within this foundation. Replace the
-   build/dev/package/test placeholders with real commands, preserving these names.
-4. Once the source layout is settled, review package.json, manifest.json, foundation,
-   planning and all docs; reconcile paths, dependencies and runtime assumptions.
-5. Adapt version-sync.js/version-show.js to the real stack-specific version files,
-   excluding third-party modules and libraries. Test patch/minor/major behavior.
-6. Record assumptions and validation; update the handoff before context is exhausted.
+- src/: trusted extension host, builder model/webview, generator and integrations.
+- resources/: source CSS, brand marks, canonical generator docs and target helpers.
+- tools/: build/watch/package checks plus retained project-management commands.
+- tests/: unit/integration and workflow tests.
+- docs/developer/migration.md: source inventory and framework adaptations.
+- dist/: compiled runtime, copied assets and VSIX; ignored build output.
+
+Version targets are package.json, package-lock.json root metadata and VERSION.
+The runtime generator version and VSIX name derive from package.json. The original
+seed manifest retains historical generator metadata and hashes.
 
 ## Decision Sources
 

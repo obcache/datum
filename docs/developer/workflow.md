@@ -39,14 +39,10 @@ artifacts. Make database migrations explicit and test backup/restore when releva
 
 ## Validate And Release
 
-When Inno Setup is selected, use modern dark styling, PrivilegesRequired=lowest,
-a per-user installation directory and a multi-resolution .ico. Use the generated
-packaging helper to produce high-DPI square WizardSmallImage files and large
-logo/name/tagline panels with the 164:314 ratio. The Inno large-image directive is
-WizardImageFile. Require Inno Setup 6.6+ and name the x64 installer
-<appName>-major.minor.patch-x64.exe. Read docs/developer/installer.md for the exact
-asset dimensions and runtime payload contract. Package only the client in a
-client/server architecture; deploy its API and database separately.
+Datum itself ships as a VSIX under dist/. Inno helpers in resources/inno are
+templates for generated projects only. Run npm run check, npm test, npm run package
+and inspect the installed artifact boundary before a release. Read build.md,
+deployment.md and testing.md for exact commands and validation limits.
 
 Run focused checks while editing and the selected release checks before delivery.
 Test a built artifact, including install/start/uninstall and native assets when
@@ -62,14 +58,11 @@ state changed files, checks, artifact rebuild status, migration changes and any
 deployment action still needed. These records must permit a new session to resume
 without a full conversation transcript.
 
-## Initial Administrator
+## Trusted Boundaries
 
-Reponator records an account policy; it does not implement the application's login.
-Build first-run enrollment or an environment-driven bootstrap flow using an
-established authentication library. A supplied/generated password is local-only
-in ignored .env.local as ADMIN_BOOTSTRAP_PASSWORD_B64 (UTF-8 encoded as base64).
-Decode once for enrollment, hash using the selected auth library, require rotation
-on first sign-in, disable the bootstrap path after enrollment, and remove the local
-bootstrap secret when consumed. Base64 is an encoding, not encryption. Never copy
-it into docs, source, assets, client bundles or production defaults. SSO admin
-assignment uses an explicit identity-provider subject/group allowlist.
+Datum has no application account or administrator bootstrap. Its optional GitHub
+session belongs to VS Code. The extension host owns filesystem, Git, credentials
+and JSON validation. The webview has no network or Node access. Passwords for
+generated applications never enter saved drafts, interchange documents or messages
+back to the webview. resources/docs/DEVOPS_WORKFLOW.md carries the conditional
+bootstrap guidance delivered to projects that select application authentication.

@@ -5,8 +5,8 @@
   "generatedAt": "2026-11-19T15:43:02.569Z",
   "project": {
     "name": "datum",
-    "description": "DCF (Durable Context Framework) derived VS Code extension employing a graphical builder application for establishing application frameworks without crowding the conversational context window.",
-    "displayName": "datum",
+    "description": "Seed local projects with a Durable Context Framework: graphical foundations, planning, handoffs and versioning.",
+    "displayName": "Datum",
     "tagline": "Builder wizard-generated project specifications provide a Durable Context Framework to reduce drift",
     "private": false
   },
@@ -16,7 +16,7 @@
     "theme": "vscode-dark",
     "density": "dense",
     "layout": "workspace",
-    "primarySurface": "mixed",
+    "primarySurface": "forms",
     "overlays": "pinned",
     "chrome": "native",
     "scrollbars": "themed",
@@ -73,11 +73,15 @@
   "layout": {
     "docs": [
       "AGENTS.md",
+      "PROJECT_FUNCTIONALITY.md",
+      "README.md",
+      "THIRD_PARTY_NOTICES.md",
       "docs/dev-ledger.md",
       "docs/developer/build.md",
       "docs/developer/deployment.md",
       "docs/developer/engineering-geometry.md",
       "docs/developer/handoff.md",
+      "docs/developer/migration.md",
       "docs/developer/project-gravity.md",
       "docs/developer/testing.md",
       "docs/developer/versioning.md",
@@ -85,22 +89,97 @@
       "docs/manual-qa.md",
       "docs/planning/To-do.md",
       "docs/PROJECT_FOUNDATION.md",
-      "docs/user/UserGuide.md",
-      "PROJECT_FUNCTIONALITY.md",
-      "README.md",
-      "tools/project-mgmt/README.md"
+      "docs/user/UserGuide.md"
     ],
     "tools": [
+      "tools/build-assets.cjs",
+      "tools/check-artifact.cjs",
+      "tools/package.cjs",
       "tools/project-mgmt/commit-release.js",
+      "tools/project-mgmt/datum-version.js",
       "tools/project-mgmt/foundation.json",
       "tools/project-mgmt/handoff.js",
       "tools/project-mgmt/ledger.js",
       "tools/project-mgmt/README.md",
-      "tools/project-mgmt/stack-command.js",
       "tools/project-mgmt/todo.js",
       "tools/project-mgmt/version-bump.js",
       "tools/project-mgmt/version-show.js",
-      "tools/project-mgmt/version-sync.js"
+      "tools/project-mgmt/version-sync.js",
+      "tools/watch.cjs"
+    ],
+    "source": [
+      "src/architecture.ts",
+      "src/architectureWizard.ts",
+      "src/builder.ts",
+      "src/builderHtml.ts",
+      "src/builderPanel.ts",
+      "src/builderPreferences.ts",
+      "src/easyMode.ts",
+      "src/extension.ts",
+      "src/foundation.ts",
+      "src/git.ts",
+      "src/github.ts",
+      "src/gitProcess.ts",
+      "src/inno.ts",
+      "src/input.ts",
+      "src/integrations.ts",
+      "src/interchange.ts",
+      "src/localSecrets.ts",
+      "src/pathPreferences.ts",
+      "src/process.ts",
+      "src/projectDocs.ts",
+      "src/projectName.ts",
+      "src/scaffold.ts",
+      "src/types.ts",
+      "src/validation.ts",
+      "src/webview/easyView.ts",
+      "src/webview/html.ts",
+      "src/webview/main.ts",
+      "src/wizardUi.ts",
+      "src/workspace.ts"
+    ],
+    "tests": [
+      "tests/architecture.test.cjs",
+      "tests/artifact.test.cjs",
+      "tests/builder.test.cjs",
+      "tests/builderPanel.test.cjs",
+      "tests/datum.test.cjs",
+      "tests/easyMode.test.cjs",
+      "tests/git.test.cjs",
+      "tests/inno.test.cjs",
+      "tests/input.test.cjs",
+      "tests/integrations.test.cjs",
+      "tests/scaffold.test.cjs",
+      "tests/workspace.test.cjs"
+    ],
+    "resources": [
+      "resources/brand/active.svg",
+      "resources/brand/idle.svg",
+      "resources/brand/warning.svg",
+      "resources/builder/builder.css",
+      "resources/docs/DEVOPS_WORKFLOW.md",
+      "resources/docs/ENGINEERING_GEOMETRY.md",
+      "resources/docs/FOUNDATION_WIZARD_DESIGN.md",
+      "resources/docs/PROJECT_GRAVITY_AND_AMBITION.md",
+      "resources/inno/build-inno.cjs",
+      "resources/inno/prepare-inno-assets.cjs"
+    ],
+    "configuration": [
+      "package.json",
+      "package-lock.json",
+      "VERSION",
+      "tsconfig.json",
+      "tsconfig.webview.json",
+      ".vscodeignore",
+      ".gitignore",
+      ".gitattributes",
+      ".vscode/launch.json",
+      ".vscode/settings.json",
+      ".vscode/tasks.json"
+    ],
+    "generated": [
+      "dist/",
+      "docs/handoffs/HANDOFF.md"
     ]
   },
   "files": [
@@ -233,5 +312,21 @@
       "sha256": "e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67"
     }
   ],
-  "integrityScope": "Creation-time seed hashes; excludes this manifest, local secrets and later edits."
+  "integrityScope": "Historical creation-time Reponator seed hashes; excludes this manifest, local secrets and later edits/removals. Current layout and implementation fields describe Datum.",
+  "implementation": {
+    "product": "Datum",
+    "versionSource": "package.json",
+    "entryPoint": "./dist/extension.js",
+    "packageFormat": "vsix",
+    "packageOutput": "dist/datum-<version>.vsix",
+    "runtimeAssets": "dist/assets/",
+    "offlineCreation": true,
+    "publication": "Explicit optional VS Code GitHub session",
+    "sourceImport": {
+      "generator": "reponator",
+      "version": "0.5.0",
+      "commit": "b2e3720b30c671996960a5c6922ed49af7d76938",
+      "record": "docs/developer/migration.md"
+    }
+  }
 }

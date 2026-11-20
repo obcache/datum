@@ -1,13 +1,13 @@
 # Scope In This Project
 
-Apply the operating principles below to the selected foundation. Reponator roadmap
-items describe generator ambitions, not additional application features to build.
+Apply these principles within Datum's VS Code extension foundation. Other runtime
+examples describe generated projects, not additional Datum runtimes.
 
-# Reponator Project Gravity And Ambition
+# Datum Project Gravity And Ambition
 
 ## Purpose
 
-Reponator exists to turn proven project operating patterns into repeatable generated defaults. Its goal is not merely to create starter repositories. Its goal is to install useful project gravity at creation time so future human and agent work naturally follows low-friction, high-signal paths.
+Datum exists to turn proven project operating patterns into repeatable generated defaults. Its goal is not merely to create starter repositories. Its goal is to install useful project gravity at creation time so future human and agent work naturally follows low-friction, high-signal paths.
 
 The core belief is that successful projects tend to develop recurring structural patterns:
 
@@ -18,16 +18,15 @@ The core belief is that successful projects tend to develop recurring structural
 - a manifest of generated expectations
 - enough local documentation that a new session can recover intent quickly
 
-Reponator should encode those patterns so each new project begins with the same useful operating model, while still allowing stack-specific differences.
+Datum should encode those patterns so each new project begins with the same useful operating model, while still allowing stack-specific differences.
 
 ## Durable Context Framework
 
 > *You don't need a cage to keep a body in orbit—gravity and spatial geometry shape its trajectory naturally without friction. By embedding architectural invariants and DevOps workflows into the repository itself, the **Durable Context Framework (DCF)** turns project rules into **natural facts of the environment rather than artificial cages**—allowing coding agents to move at full speed with zero conversational counter-salience.*
 
 The project's creator coined **Durable Context Framework (DCF)** to name the
-architectural and DevOps model employed by Reponator and described in this document.
-DCF is the model's name, distinct from the Reponator product name and its planned
-Datum branding.
+architectural and DevOps model employed by Datum and described in this document.
+DCF names the architectural model; Datum names the generator that applies it.
 
 The defining concept is using semi-structured data to establish environmental
 boundaries, allowing prompt context to provide forward-facing, goal-oriented
@@ -44,12 +43,10 @@ The statement expresses a design ambition, not a measured guarantee of agent spe
 perfect context retention or error-free execution. Explicit user requirements,
 compatibility checks, evidence and validation still govern implementation.
 
-### Planned Generator Branding
+### Generator Identity
 
-Datum is the planned successor name for Reponator. The transition is intended to
-take place in a new repository created using Reponator itself. This documentation
-records that intent; it does not rename the current repository, extension, commands
-or package identifiers. Datum names the generator, not applications seeded with DCF.
+Datum names the generator, not the applications seeded with DCF. Generated
+projects retain their own display names, package identifiers and versions.
 
 ## Gravity Model
 
@@ -115,7 +112,7 @@ The model is not a guarantee. Humans and models can still miss or ignore instruc
 
 ## Core Ambition
 
-Reponator should become the automation layer for project setup patterns that have already proven useful across real projects.
+Datum should become the automation layer for project setup patterns that have already proven useful across real projects.
 
 The desired generated project should feel like this from the first commit:
 
@@ -149,7 +146,7 @@ Every generated project should include these defaults unless an archetype explic
 
 ## Archetype Gravity
 
-Reponator should support project archetypes. Each archetype inherits core gravity and adds its runtime-specific artifact shape.
+Datum should support project archetypes. Each archetype inherits core gravity and adds its runtime-specific artifact shape.
 
 ### PHP/MySQL/Apache Web App
 
@@ -252,11 +249,11 @@ Requirements:
 
 ## Practical Requirements
 
-Reponator itself is currently a VS Code extension built with TypeScript and Node tooling. It can rely on:
+Datum itself is currently a VS Code extension built with TypeScript and Node tooling. It can rely on:
 
 - VS Code extension APIs
-- VS Code GitHub authentication
-- GitHub REST for repository creation and authenticated Git for publishing
+- optional VS Code GitHub authentication for user-selected publication
+- optional GitHub REST for remote creation and authenticated Git for publishing
 - local Git
 - Node.js on the machine running the extension
 - generated JavaScript tooling inside target projects
@@ -269,7 +266,7 @@ Generated projects should not assume the same runtime capabilities unless their 
 
 High-precision checks, such as matching local and remote commit SHAs, are useful signals but not absolute guarantees. They depend on file bytes, line endings, Git object behavior, author metadata, timestamps, filters, hooks, API behavior, and environment consistency.
 
-Reponator should treat these checks as diagnostics:
+Datum should treat these checks as diagnostics:
 
 ```text
 excellent signal when true
@@ -294,7 +291,7 @@ This increases the likelihood that future agents follow the intended workflow ev
 
 ### Archetypes Must Avoid False Uniformity
 
-The same operating philosophy should apply across PHP apps, Electron apps, C++ apps, static sites, and generic projects, but their runtime details differ. Reponator should not flatten these differences. It should separate:
+The same operating philosophy should apply across PHP apps, Electron apps, C++ apps, static sites, and generic projects, but their runtime details differ. Datum should not flatten these differences. It should separate:
 
 - core invariants that apply everywhere
 - archetype-specific build and deployment assumptions
@@ -317,19 +314,18 @@ Avoid:
 Document build steps here.
 ```
 
-## Near-Term Implementation Targets
+## Implemented Boundaries And Future Work
 
-1. Add archetype selection to project creation.
-2. Generate archetype-specific `package.json` scripts.
-3. Generate a `docs/developer/project-gravity.md` file in every new project.
-4. Generate `tools/build/` scripts for package/deploy checks when the archetype needs them.
-5. Add manifest fields for artifact boundary, runtime assumptions, build tools, deploy shape, and migration policy.
-6. Add generated final-response expectations for agent-assisted work.
-7. Treat local/remote commit SHA matching as a checkpoint with recovery guidance, not the only success condition.
+Foundation selection, generated guidance, manifests, handoffs and version tools are
+implemented. Datum creates local projects offline and offers explicit GitHub
+publication. Application build commands remain actionable placeholders in new
+projects until their actual functionality is implemented. More runtime-shaped
+build/deployment automation can be added per target; selecting a foundation does
+not install a working application or verify a remote host.
 
 ## Success Criteria
 
-Reponator is succeeding when a new project:
+Datum is succeeding when a new project:
 
 - starts with a coherent workflow instead of a blank process
 - exposes standard commands through `package.json`

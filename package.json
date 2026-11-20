@@ -2,13 +2,13 @@
   "name": "datum",
   "version": "0.1.0",
   "private": false,
-  "description": "DCF (Durable Context Framework) derived VS Code extension employing a graphical builder application for establishing application frameworks without crowding the conversational context window.",
+  "description": "Seed local projects with a Durable Context Framework: graphical foundations, planning, handoffs and versioning.",
   "scripts": {
-    "build": "node tools/project-mgmt/stack-command.js build",
-    "dev": "node tools/project-mgmt/stack-command.js dev",
-    "test": "node tools/project-mgmt/stack-command.js test",
-    "package": "node tools/project-mgmt/stack-command.js package",
-    "deploy:check": "node tools/project-mgmt/stack-command.js deploy:check",
+    "build": "npm run compile",
+    "dev": "npm run watch",
+    "test": "npm run compile && node --test tests/*.test.cjs",
+    "package": "npm run build && npm run deploy:check && node tools/package.cjs",
+    "deploy:check": "node tools/check-artifact.cjs",
     "todo": "node tools/project-mgmt/todo.js list",
     "todo:add": "node tools/project-mgmt/todo.js add",
     "ledger:list": "node tools/project-mgmt/ledger.js list",
@@ -21,6 +21,78 @@
     "version:bump:major": "node tools/project-mgmt/version-bump.js major",
     "commit": "node tools/project-mgmt/commit-release.js patch",
     "commit:minor": "node tools/project-mgmt/commit-release.js minor",
-    "commit:major": "node tools/project-mgmt/commit-release.js major"
-  }
+    "commit:major": "node tools/project-mgmt/commit-release.js major",
+    "compile": "tsc -p ./ && npm run build:webview && node tools/build-assets.cjs",
+    "build:webview": "esbuild src/webview/main.ts --bundle --format=iife --platform=browser --target=es2022 --outfile=dist/webview.js --minify",
+    "watch": "node tools/watch.cjs",
+    "check": "tsc --noEmit -p ./ && tsc -p tsconfig.webview.json",
+    "vscode:prepublish": "npm run build"
+  },
+  "displayName": "Datum",
+  "publisher": "local-tools",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/obcache/datum.git"
+  },
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:datum.createProject",
+    "onCommand:datum.finishPublishing"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "datum.createProject",
+        "title": "Create Project",
+        "category": "Datum"
+      },
+      {
+        "command": "datum.finishPublishing",
+        "title": "Finish Publishing Project",
+        "category": "Datum"
+      }
+    ],
+    "configuration": {
+      "title": "Datum",
+      "properties": {
+        "datum.defaultProjectPath": {
+          "type": "string",
+          "default": "",
+          "description": "Initial parent folder when there is no last-used path. Otherwise defaults to the open workspace's parent."
+        },
+        "datum.lastProjectPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Last validated parent folder used by Datum. Updated automatically."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.14",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^3.2.2",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.75.0",
+    "sharp": "^0.35.5",
+    "typescript": "^5.8.2"
+  },
+  "icon": "dist/assets/brand/icon.png"
 }

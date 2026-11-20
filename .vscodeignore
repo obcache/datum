@@ -1,0 +1,10 @@
+**
+!package.json
+!README.md
+!THIRD_PARTY_NOTICES.md
+!dist/*.js
+!dist/assets/builder/*.css
+!dist/assets/docs/*.md
+!dist/assets/inno/*.cjs
+!dist/assets/brand/*.svg
+!dist/assets/brand/*.png
