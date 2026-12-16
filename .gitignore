@@ -1,4 +1,17 @@
 node_modules/
+.parallax/config.json
+.parallax/state.json
+.parallax/pending.json
+.parallax/asset-queue.json
+.parallax/*.lock
+.parallax/*.tmp
+.pm/config.json
+.pm/state.json
+.pm/pending.json
+.pm/asset-queue.json
+.pm/*.lock
+.pm/*.tmp
+.datum-backups/
 *.vsix
 .env
 .env.*

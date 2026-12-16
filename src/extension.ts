@@ -12,6 +12,10 @@ import { writeLocalBootstrap } from './localSecrets';
 import { completeProjectOpen, openProject } from './workspace';
 import { rememberParentPath } from './pathPreferences';
 import { builderDraftKey } from './builderPreferences';
+import { noPM, validatePMCredentials } from './pmIntegration';
+import { writePMConfig } from './pmScaffold';
+import { execFile } from './process';
+import { configureCurrentProject } from './currentProject';
 
 export function activate(context: vscode.ExtensionContext): void {
   const output = vscode.window.createOutputChannel('Datum');
@@ -35,7 +39,9 @@ export function activate(context: vscode.ExtensionContext): void {
   };
   context.subscriptions.push(output,
     vscode.commands.registerCommand('datum.createProject', () => builder.show()),
-    vscode.commands.registerCommand('datum.finishPublishing', run(() => finishPublishing(context, output)))
+    vscode.commands.registerCommand('datum.finishPublishing', run(() => finishPublishing(context, output))),
+    vscode.commands.registerCommand('datum.addToCurrentProject', run(() => configureCurrentProject(output, 'add'))),
+    vscode.commands.registerCommand('datum.upgradeCurrentProject', run(() => configureCurrentProject(output, 'upgrade')))
   );
   void completeProjectOpen(context).catch(error => output.appendLine(`Project open: ${String(error)}`));
 }
@@ -48,6 +54,7 @@ export async function createProject(context: vscode.ExtensionContext, output: vs
   let stage = 'preflight';
   let reserved = false;
   try {
+    validatePMCredentials(spec.pmIntegration || noPM(), input.pmApiKey);
     await ensureRequiredGit();
     projectPath = await ensureLocalDestination(spec);
     await rememberParentPath(spec.parentPath);
@@ -71,10 +78,22 @@ export async function createProject(context: vscode.ExtensionContext, output: vs
       await mkdir(projectPath);
       reserved = true;
       await writeScaffoldFiles(projectPath, files);
+      await writePMConfig(projectPath, spec, input.pmApiKey);
+      input.pmApiKey = undefined;
       await writeLocalBootstrap(projectPath, spec, input.bootstrapPassword);
       input.bootstrapPassword = undefined;
       const author = user ? await getGitAuthor(projectPath, user) : undefined;
       await initializeLocalRepository(projectPath, author);
+      if (spec.pmIntegration?.provider && spec.pmIntegration.provider !== 'none') {
+        report('Synchronizing initial PM project and tasks');
+        try {
+          const result = await execFile('node', [join(projectPath, 'tools/integrations/pm-sync.mjs'), '--adopt', '--after-build'], { cwd: projectPath });
+          output.appendLine(result.stdout.trim());
+          if (result.stderr.trim()) output.appendLine(result.stderr.trim());
+        } catch {
+          output.appendLine('PM sync warning: local project is ready; run npm run pm:sync to retry with local Node.js 24 and the configured credentials.');
+        }
+      }
 
       if (github && session && author) {
         report('Creating GitHub repository');
@@ -104,7 +123,7 @@ export async function createProject(context: vscode.ExtensionContext, output: vs
     })().catch(error => output.appendLine(`Recovery action failed: ${error instanceof Error ? error.message : String(error)}`));
     return false;
   }
-  finally { input.bootstrapPassword = undefined; }
+  finally { input.bootstrapPassword = undefined; input.pmApiKey = undefined; }
   // Folder opening can end this host, so all work and progress disposal must finish first.
   await context.globalState.update(builderDraftKey, undefined);
   await openProject(context, projectPath);

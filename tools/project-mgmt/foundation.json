@@ -53,5 +53,11 @@
     "schemaVersion": 1,
     "sqlite": null,
     "decisions": []
+  },
+  "pmIntegration": {
+    "provider": "parallax",
+    "configPath": ".parallax/config.json",
+    "buildFailurePolicy": "warn",
+    "assets": "queued-pending-contract"
   }
 }

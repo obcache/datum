@@ -1,91 +1,140 @@
 # Datum
 
-Datum is a desktop VS Code extension for seeding future projects with a
-**Durable Context Framework (DCF)**: architectural decisions, discoverable commands,
-planning, a development ledger and recoverable handoffs.
+**Give every project durable context, and carry work forward between coding agents.**
 
-Datum succeeds Reponator. This repository was itself seeded by Reponator 0.5.0;
-the implementation import and framework adaptations are recorded in
-[the migration inventory](docs/developer/migration.md). Datum starts at 0.1.0.
+Datum is a VS Code project builder that seeds a **Durable Context Framework
+(DCF)**: a shared record of what a project is, why it works the way it does, what
+needs doing, and how to continue. Optional Parallax integration connects that
+record to project management, keeping projects and tasks current as work moves
+from planning to execution, validation and handoff.
 
-## Install And Create
+The result is a nearly closed DevOps loop built around a project that remembers
+its own context. Change chats, agents or models without making the conversation
+the only place your project's intent survives.
 
-1. Build with npm ci and npm run package, or obtain the Datum VSIX.
-2. In desktop VS Code 1.95 or later, run **Extensions: Install from VSIX** and select
-   `dist/datum-<version>.vsix`, then reload when prompted.
-3. Run **Datum: Create Project** from the Command Palette.
-4. Enter an existing parent folder, a new repository name, display name and description.
-5. Choose a Quick Start preset, or switch to Custom to refine the architecture.
-6. Review conflicts and select **Create Project**.
+## Start with a project that can explain itself
 
-Local creation needs Git on PATH and works without sign-in or network access.
-It writes a new folder and initializes main, leaving the initial files ready for
-your first implementation commit. It never overwrites an existing destination.
+Choose a Quick Start foundation or customize the stack, storage, delivery, user
+access, UX and branding. Datum records those choices alongside the planning and
+workflow documents your next coding agent needs.
 
-## Builder
+| Project record | What it carries forward |
+| --- | --- |
+| `AGENTS.md` | Where an agent starts and which project records to read |
+| `docs/PROJECT_FOUNDATION.md` | Architecture, environment, delivery and design decisions |
+| `PROJECT_FUNCTIONALITY.md` | Product scope, behavior and acceptance criteria |
+| `docs/planning/To-do.md` | Current objective, next actions, open work and completed tasks |
+| `docs/dev-ledger.md` | Decisions, changes, validation, follow-ups and rollback context |
+| Handoff documents | A snapshot of the current state and the next work to execute |
 
-Quick Start offers eight configurations in four groups: web-only, web with an API,
-client/server and local desktop. Custom supports web, client/server, local desktop
-and VS Code extensions, with compatible client/API/storage/connection choices.
-Both modes include UX, branding, data, access, delivery and verification choices.
+These files are part of the project. They travel with it, remain readable outside
+a particular chat application, and give a new agent a concrete starting point.
 
-Compatibility conflicts block creation; maintenance advisories remain reviewable
-and can be acknowledged. Research links open only when selected. Presets describe
-environments and scaffold workflow; a coding agent implements the future app.
+## Durable context meets a nearly closed DevOps loop
 
-Use **Import JSON** and **Export JSON** to reuse a versioned configuration. Imports
-are validated and reset GitHub publication to off. Passwords are excluded. Drafts,
-builder mode, navigation, server expansion and review-panel width/visibility persist
-locally. Use **Hide review** and the panel-width slider to adjust the workspace.
+DCF and portal synchronization reinforce each other. DCF supplies the intent,
+constraints and evidence needed to do the work. Parallax gives that work shared
+project and task identities, an organized backlog and a view of progress. The
+handoff connects one execution session to the next.
 
-## Optional GitHub Publishing
+With Parallax enabled, Datum registers or finds the project during creation and
+keeps using its canonical identity. Successful builds and packages synchronize
+the project's recorded details and tasks. The project brief includes functionality,
+planning, development history and recent commit context; task records retain
+source context and stable identities through edits and completion.
 
-Select **Publish to GitHub** to change the action to **Create & Publish**. This path
-uses VS Code's GitHub authentication, creates the remote and publishes a verified
-main branch. Datum has no separate application account. GitHub credentials are
-never saved in the generated files, Git origin, Git config or process arguments.
+The intended cycle is:
 
-If publishing fails after files are written, they remain available. Review the
-Datum Output channel. If the remote exists, run **Datum: Finish Publishing Project**
-and select that folder and remote URL. An existing different origin is rejected;
-publication retries do not force-push. Local projects can use this command after
-you create their remote yourself. Dirty committed repositories must be committed
-or stashed before recovery.
+1. **Plan in the portal.** Review a project's progress and select the tasks to tackle.
+2. **Prepare a handoff.** The next portal capability is multi-selecting tasks to
+   generate one aggregate handoff: shared context, scope, dependencies, acceptance
+   criteria and the evidence expected when the work is done.
+3. **Pass it to a coding agent.** Give the agent the handoff and the repository.
+   It reads the project's durable records instead of depending on the previous chat.
+4. **Execute and record.** The agent implements the work, validates the result,
+   updates the to-do list and records decisions and evidence in the development ledger.
+5. **Build and sync back.** The successful build triggers PM synchronization.
+   Explicitly completed source tasks update their corresponding portal tasks;
+   the project's context reflects the newly recorded work.
+6. **Choose the next handoff.** Review the result, combine the next tasks, and
+   continue with the same agent or a different one.
 
-The generated project opens in the current VS Code window with a fresh terminal
-rooted there. Existing terminals and chats retain their directories; start a new
-chat to load the generated AGENTS.md startup context.
+Project registration and project/task synchronization work today. Portal task
+multi-selection and aggregate handoff export are the expected next connection in
+this cycle. Build success triggers synchronization; task completion follows what
+the agent has explicitly recorded, rather than assuming every task is done.
 
-## Generated Contract
+This is more useful than passing a checklist between chats: the work travels
+with its purpose, boundaries, decision history and validation expectations.
+The portal helps choose *what happens next*; DCF helps the next agent understand
+*how to do it in this project*.
 
-Projects receive AGENTS.md, PROJECT_FUNCTIONALITY.md, foundation Markdown and JSON,
-a manifest with creation-time hashes, user/developer guides, planning and ledger
-files, handoff/version/commit tools, and stack-specific helpers where applicable.
-package.json is the command surface and dist/ is the artifact boundary.
-build/dev/package/test initially fail with implementation instructions.
+## Continue in a fresh chat, on a different model
 
-Inno helpers are delivered only to projects selecting Inno packaging. Datum itself
-uses VSIX delivery, no Electron runtime, installer, hosted API, database or tray.
-Generated bootstrap passwords, when selected, live only in ignored .env.local;
-applications must implement secure enrollment and rotation themselves.
+Use the handoff with any coding agent or LLM that can read the supplied project
+files. An agent that recognizes `AGENTS.md` can start there; for other tools,
+explicitly ask it to read that file and the linked project records before working.
 
-## Develop
+The new session can recover the recorded architecture, intended behavior, current
+work, prior decisions and validation without the earlier conversation. The aim is
+to make a fresh session work much like a continuation: less repeated explanation,
+fewer lost decisions and a clear account of what remains. Its effectiveness grows
+as agents keep the records current; undocumented decisions still need clarification.
 
-    npm ci
-    npm run check
-    npm test
-    npm run dev
-    npm run package
-    npm run deploy:check
-    npm run version:show
-    npm run handoff
+A task handoff can therefore move between chat agents, providers and models while
+the repository remains the durable source of context. You choose the agent for
+the work instead of choosing it to preserve a particular chat's memory.
 
-Node.js 22.13.14+ and npm are development prerequisites. Runtime uses the desktop
-VS Code extension host. The bundled webview and templates need no hosted assets.
-See [build](docs/developer/build.md), [testing](docs/developer/testing.md),
-[versioning](docs/developer/versioning.md), [user guide](docs/user/UserGuide.md)
-and [the functional specification](PROJECT_FUNCTIONALITY.md).
+## Create your first project
 
-This import retains the upstream UNLICENSED status and local-tools publisher.
-Choose a license and registered publisher before public Marketplace distribution.
-Bundled icon notices are in THIRD_PARTY_NOTICES.md.
+1. Obtain the Datum `.vsix` package. In desktop VS Code 1.95 or later, run
+   **Extensions: Install from VSIX**, select the package and reload when prompted.
+2. Run **Datum: Create Project** from the Command Palette.
+3. Enter a parent folder, a new repository name, display name and description.
+4. Choose a Quick Start preset or customize the foundation, then review your choices.
+5. Leave **PM Integration** as **None**, or choose **Parallax** and enter its API
+   URL and integration key. Select **Create Project**.
+6. Open a coding-agent session in the new project, describe what you want to build,
+   and have it read `AGENTS.md` and establish the functionality before implementation.
+
+Git must be available on your machine. Local creation with PM integration set to
+None works offline without an account. Parallax needs network access and a
+permitted integration key; its local sync tooling uses Node.js 24.
+
+Datum creates a new folder and initializes a local Git repository. It preserves
+existing destinations. The scaffold establishes the environment and workflow;
+your coding agent implements the application you describe.
+
+## Choose the foundation and connections you need
+
+- **Quick Start or Custom:** eight presets across web-only, web with an API,
+  client/server and local desktop foundations; Custom also supports VS Code
+  extensions and individual architecture choices.
+- **Reusable configurations:** import/export project settings as JSON and resume
+  saved drafts. Passwords and API keys are excluded from saved drafts and exports.
+- **Optional GitHub publishing:** select **Publish to GitHub** to create and publish
+  through your VS Code GitHub account. **Datum: Finish Publishing Project** resumes
+  publication of a preserved project when a remote is ready.
+- **Parallax:** automatic registration, project/task updates after successful builds
+  and packages, and retained pending work if synchronization is unavailable.
+  The project ID and credentials stay in ignored project-local configuration.
+- **Custom PM:** supply an API contract document. Datum includes it in the project
+  with an adapter hook for your agent to implement against that system.
+- **Existing projects:** **Datum: Add to Current Project** installs the workflow;
+  **Datum: Upgrade Current Project** refreshes managed integration tooling while
+  preserving application commands, credentials and stable identities.
+- **Windows delivery:** projects choosing Inno Setup receive versioned
+  `projectName-version-win64.exe` defaults with per-user installation and dark styling.
+
+## From completed work to deliverable assets
+
+Datum already inventories project artwork, smoke-test screenshots and release
+binaries by content hash and version. Asset and release uploads are the next
+integration step; this build retains them in a local pending queue.
+
+Connecting those deliverables will let the same project record carry both the
+work's context and its results: what changed, what was validated, what it looks
+like, and which build is ready to try. Messaging and portal-generated aggregate
+handoffs will extend the loop further as those workflows are connected.
+
+For detailed usage and recovery, see the [Datum User Guide](docs/user/UserGuide.md).

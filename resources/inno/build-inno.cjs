@@ -25,7 +25,7 @@ async function build(root) {
     '/DMyAppName=' + config.appName, '/DMyAppExe=' + config.appExecutable,
     '/DMyAppFilename=' + config.fileBaseName, '/DMyAppVersion=' + version,
     '/DPayloadDir=' + payload, path.join(root, 'installer/setup.iss')], { cwd: root, stdio: 'inherit', windowsHide: true });
-  const expected = path.join(output, `${config.fileBaseName}-${version}-x64.exe`);
+  const expected = path.join(output, `${config.fileBaseName}-${version}-win64.exe`);
   if (!fs.existsSync(expected)) throw new Error('Compiler did not create the expected artifact: ' + expected);
   return expected;
 }

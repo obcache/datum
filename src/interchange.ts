@@ -1,6 +1,6 @@
 import { builderErrors, BuilderState, parseBuilder } from './builder';
 
-export const maxDocumentBytes = 256 * 1024;
+export const maxDocumentBytes = 1024 * 1024;
 
 export function exportBuilder(state: unknown): string {
   // Whitelisting deliberately excludes passwords, unknown fields and VS Code state.
@@ -9,7 +9,7 @@ export function exportBuilder(state: unknown): string {
 }
 
 export function importBuilder(text: string): BuilderState {
-  if (Buffer.byteLength(text, 'utf8') > maxDocumentBytes) throw new Error('Datum configuration exceeds 256 KiB.');
+  if (Buffer.byteLength(text, 'utf8') > maxDocumentBytes) throw new Error('Datum configuration exceeds 1 MiB.');
   let value: Record<string, unknown>;
   try { value = JSON.parse(text); } catch { throw new Error('Invalid JSON configuration.'); }
   if (!value || value.format !== 'datum-project' || value.schemaVersion !== 1) throw new Error('Unsupported Datum configuration format or version.');

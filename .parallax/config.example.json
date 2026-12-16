@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "apiUrl": "https://portal.example.test/api/index.php?route=api-v1",
+  "apiKey": "",
+  "externalProjectId": "datum:your-project",
+  "tokenEnv": "PARALLAX_API_TOKEN"
+}

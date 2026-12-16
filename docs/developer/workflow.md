@@ -66,3 +66,14 @@ and JSON validation. The webview has no network or Node access. Passwords for
 generated applications never enter saved drafts, interchange documents or messages
 back to the webview. resources/docs/DEVOPS_WORKFLOW.md carries the conditional
 bootstrap guidance delivered to projects that select application authentication.
+
+<!-- datum:pm:start -->
+## Project Management Integration
+
+Read docs/developer/pm-integration.md and the supplied API/Custom contract at
+session startup. Keep source planning/tasks, project details and versioned artifacts
+current. PM sync runs after successful builds and packages. Report pending/conflict
+warnings; keep local build results and portal-only work intact. Preserve task ID
+markers through edits and completion. API credentials live only in ignored local
+config; never include them in source, docs, artifacts, payloads or logs.
+<!-- datum:pm:end -->

@@ -64,6 +64,12 @@
       "schemaVersion": 1,
       "sqlite": null,
       "decisions": []
+    },
+    "pmIntegration": {
+      "provider": "parallax",
+      "configPath": ".parallax/config.json",
+      "buildFailurePolicy": "warn",
+      "assets": "queued-pending-contract"
     }
   },
   "foundationPath": "docs/PROJECT_FOUNDATION.md",
@@ -82,10 +88,13 @@
       "docs/developer/engineering-geometry.md",
       "docs/developer/handoff.md",
       "docs/developer/migration.md",
+      "docs/developer/pm-integration.md",
       "docs/developer/project-gravity.md",
       "docs/developer/testing.md",
       "docs/developer/versioning.md",
       "docs/developer/workflow.md",
+      "docs/integration-client/README.md",
+      "docs/integration-client/scaffold/AGENTS.portal-snippet.md",
       "docs/manual-qa.md",
       "docs/planning/To-do.md",
       "docs/PROJECT_FOUNDATION.md",
@@ -94,6 +103,10 @@
     "tools": [
       "tools/build-assets.cjs",
       "tools/check-artifact.cjs",
+      "tools/integrations/CLIENT.md",
+      "tools/integrations/openapi.json",
+      "tools/integrations/parallax-sync.mjs",
+      "tools/integrations/pm-sync.mjs",
       "tools/package.cjs",
       "tools/project-mgmt/commit-release.js",
       "tools/project-mgmt/datum-version.js",
@@ -114,6 +127,7 @@
       "src/builderHtml.ts",
       "src/builderPanel.ts",
       "src/builderPreferences.ts",
+      "src/currentProject.ts",
       "src/easyMode.ts",
       "src/extension.ts",
       "src/foundation.ts",
@@ -126,9 +140,12 @@
       "src/interchange.ts",
       "src/localSecrets.ts",
       "src/pathPreferences.ts",
+      "src/pmIntegration.ts",
+      "src/pmScaffold.ts",
       "src/process.ts",
       "src/projectDocs.ts",
       "src/projectName.ts",
+      "src/projectUpgrade.ts",
       "src/scaffold.ts",
       "src/types.ts",
       "src/validation.ts",
@@ -146,9 +163,11 @@
       "tests/datum.test.cjs",
       "tests/easyMode.test.cjs",
       "tests/git.test.cjs",
+      "tests/github.test.cjs",
       "tests/inno.test.cjs",
       "tests/input.test.cjs",
       "tests/integrations.test.cjs",
+      "tests/pm.test.cjs",
       "tests/scaffold.test.cjs",
       "tests/workspace.test.cjs"
     ],
@@ -162,7 +181,13 @@
       "resources/docs/FOUNDATION_WIZARD_DESIGN.md",
       "resources/docs/PROJECT_GRAVITY_AND_AMBITION.md",
       "resources/inno/build-inno.cjs",
-      "resources/inno/prepare-inno-assets.cjs"
+      "resources/inno/prepare-inno-assets.cjs",
+      "resources/pm/CLIENT.md",
+      "resources/pm/openapi.json",
+      "resources/pm/parallax-sync.mjs",
+      "resources/pm/pm-collect.mjs",
+      "resources/pm/pm-custom.mjs",
+      "resources/pm/pm-sync.mjs"
     ],
     "configuration": [
       "package.json",
@@ -180,6 +205,11 @@
     "generated": [
       "dist/",
       "docs/handoffs/HANDOFF.md"
+    ],
+    "integration": [
+      ".datum/pm-integration.json",
+      ".parallax/config.example.json",
+      ".parallax/tasks.json"
     ]
   },
   "files": [
@@ -327,6 +357,19 @@
       "version": "0.5.0",
       "commit": "b2e3720b30c671996960a5c6922ed49af7d76938",
       "record": "docs/developer/migration.md"
+    },
+    "pmIntegration": {
+      "default": "none",
+      "providers": [
+        "none",
+        "parallax",
+        "custom"
+      ],
+      "config": "Project-local ignored JSON",
+      "initialSync": true,
+      "afterBuild": "warn-and-retain-pending",
+      "assets": "queued-until-contract",
+      "canonicalResources": "resources/pm/"
     }
   }
 }

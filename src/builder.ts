@@ -2,6 +2,7 @@ import { Architecture, applicationTypes, backendChoices, connectionChoices, data
 import { applyArchitecture, availableChoices, choices, Choice, defaultFoundation, FoundationKey, foundationConflicts, normalizeFoundation, ProjectFoundation } from './foundation';
 import { validateProjectName } from './projectName';
 import type { ProjectSpec } from './types';
+import { noPM, parsePM, pmErrors, PMIntegration } from './pmIntegration';
 import { resolveIntegrations, sqliteProviderChoices, sqliteProviders, IntegrationSettings } from './integrations';
 
 export interface ServerConstraints {
@@ -18,6 +19,7 @@ export interface BuilderState {
   tagline: string;
   isPrivate: boolean;
   publishToGitHub: boolean;
+  pmIntegration: PMIntegration;
   serverConstraints: ServerConstraints;
   foundation: ProjectFoundation & { architecture: Architecture };
 }
@@ -28,7 +30,7 @@ export const localModel = (type: Architecture['applicationType']): boolean => ty
 export function defaultBuilder(parentPath = ''): BuilderState {
   const architecture: Architecture = { applicationType: 'local', hosting: 'none', databaseAvailability: 'none', selection: 'preset', presetId: 'electron-local', frontend: 'electron', backend: 'none', database: 'sqlite', connection: 'local-ipc' };
   return {
-    schemaVersion: 1, parentPath, name: '', description: '', displayName: '', tagline: '', isPrivate: true, publishToGitHub: false,
+    schemaVersion: 1, parentPath, name: '', description: '', displayName: '', tagline: '', isPrivate: true, publishToGitHub: false, pmIntegration: noPM(),
     serverConstraints: { enabled: false, hosting: 'flexible', databases: 'both' },
     foundation: applyArchitecture(defaultFoundation(), architecture, 'windows') as BuilderState['foundation']
   };
@@ -134,9 +136,11 @@ export function builderErrors(state: BuilderState, includeProject = true): strin
   }
   for (const key of Object.keys(choices) as FoundationKey[]) if (key !== 'stack' && !availableChoices(key, state.foundation).some(c => c.id === state.foundation[key])) filtered.push(`The ${key} choice is incompatible.`);
   if (includeProject) {
+    filtered.push(...pmErrors(state.pmIntegration));
     if (!state.parentPath.trim() || /[\x00-\x1f]/.test(state.parentPath)) filtered.push('Enter a valid parent folder.');
     const nameError = validateProjectName(state.name); if (nameError) filtered.push(`Repository name: ${nameError}`);
     if (!state.description.trim() || state.description.length > 350) filtered.push('Description is required (maximum 350 characters).');
+    if (state.publishToGitHub && /[\x00-\x1f\x7f-\x9f]/.test(state.description)) filtered.push('GitHub descriptions must be a single line without control characters. Use the single-line action or remove pasted line breaks.');
     if (!state.displayName.trim() || state.displayName.length > 100) filtered.push('Display name is required (maximum 100 characters).');
     if (state.tagline.length > 100) filtered.push('Tagline must not exceed 100 characters.');
     if (state.foundation.authentication !== 'none' && !/^[A-Za-z0-9@._:/-]{1,150}$/.test(state.foundation.adminUsername)) filtered.push('Enter a valid admin identity (letters, numbers, @ . _ : / -).');
@@ -151,7 +155,7 @@ export function builderSpec(state: BuilderState, suppressed: readonly string[]):
     serverConstraints: { ...state.serverConstraints, enabled: state.serverConstraints.enabled && !localModel(state.foundation.architecture.applicationType) },
     advisories: builderAdvisories(state).map(({ id, title, message, searchUrl }) => ({ id, title, message, searchUrl, suppressed: suppressed.includes(id) }))
   } };
-  return { parentPath: state.parentPath.trim(), name: state.name, description: state.description.trim(), displayName: state.displayName.trim(), tagline: state.tagline.trim(), isPrivate: state.isPrivate, publishToGitHub: state.publishToGitHub, foundation };
+  return { parentPath: state.parentPath.trim(), name: state.name, description: state.description.trim(), displayName: state.displayName.trim(), tagline: state.tagline.trim(), isPrivate: state.isPrivate, publishToGitHub: state.publishToGitHub, foundation, pmIntegration: state.pmIntegration };
 }
 
 // Whitelist every field crossing the webview boundary; never persist arbitrary payloads.
@@ -182,5 +186,5 @@ export function parseBuilder(value: unknown): BuilderState {
     capabilitiesAssumed: !bool(server.enabled) && !localModel(option(a.applicationType, applicationTypes))
   };
   return { schemaVersion: 1, parentPath: string(raw.parentPath), name: string(raw.name, 100), description: string(raw.description, 350), displayName: string(raw.displayName, 100), tagline: string(raw.tagline, 100), isPrivate: bool(raw.isPrivate), publishToGitHub: raw.publishToGitHub === undefined ? false : bool(raw.publishToGitHub),
-    serverConstraints: { enabled: bool(server.enabled), hosting: option(server.hosting, hostingChoices), databases: option(server.databases, databaseChoices) }, foundation };
+    serverConstraints: { enabled: bool(server.enabled), hosting: option(server.hosting, hostingChoices), databases: option(server.databases, databaseChoices) }, foundation, pmIntegration: parsePM(raw.pmIntegration) };
 }

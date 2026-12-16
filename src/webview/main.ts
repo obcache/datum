@@ -18,6 +18,7 @@ let completed = false;
 let status = 'Complete project details';
 let failed = false;
 let password = '';
+let pmApiKey = '';
 let activeSection = 'presets';
 let mode: BuilderMode = 'easy';
 let pendingPreset: string | undefined;
@@ -28,7 +29,7 @@ const app = document.getElementById('app')!;
 const icon = (name: string): string => `<i data-lucide="${name}" aria-hidden="true"></i>`;
 const icons = () => createIcons({ icons: { FolderOpen, Plus, X, ExternalLink, RotateCcw, CheckCircle2, AlertTriangle, LockKeyhole, Layers, Settings2, Server, Users, Package, FileCheck2, LayoutPanelLeft, Folder } });
 const labels: Partial<Record<FoundationKey, string>> = { platform: 'Target OS', theme: 'Theme', density: 'Density', layout: 'Workspace layout', primarySurface: 'Primary surface', overlays: 'Detail presentation', chrome: 'Window chrome', scrollbars: 'Scrollbars', tray: 'Tray lifecycle', branding: 'Brand assets', iconStates: 'Icon states', visualStyle: 'Control style', settings: 'Settings persistence', interchange: 'Import / export', users: 'User model', authentication: 'Authentication', authorization: 'Permissions', adminSetup: 'Administrator setup', deployment: 'Deployment', packaging: 'Package format', connectivity: 'Connectivity', testing: 'Test coverage' };
-const navigation = [ ['project', 'folder', 'Project'], ['application', 'layers', 'Application'], ['server', 'server', 'Server requirements'], ['components', 'settings-2', 'Components'], ['ux', 'layout-panel-left', 'UX & branding'], ['access', 'users', 'Users & access'], ['delivery', 'package', 'Delivery & testing'], ['review', 'file-check-2', 'Review'] ];
+const navigation = [ ['project', 'folder', 'Project'], ['application', 'layers', 'Application'], ['server', 'server', 'Server requirements'], ['components', 'settings-2', 'Components'], ['ux', 'layout-panel-left', 'UX & branding'], ['access', 'users', 'Users & access'], ['delivery', 'package', 'Delivery & testing'], ['pm', 'server', 'PM integration'], ['review', 'file-check-2', 'Review'] ];
 const visibleNavigation = () => mode === 'custom' ? navigation : [['presets', 'layers', 'Stack presets'], ...navigation.filter(([id]) => !['application', 'components'].includes(id))];
 
 function saveDraft(): void {
@@ -48,6 +49,11 @@ function textField(key: 'parentPath' | 'name' | 'description' | 'displayName' | 
 
 function foundationFields(keys: FoundationKey[]): string {
   return keys.map(key => `<div class="field"><label for="foundation-${key}">${labels[key] || key}</label><select id="foundation-${key}" data-foundation="${key}" title="${escape(availableChoices(key, state.foundation).find(c => c.id === state.foundation[key])?.description || '')}">${options(availableChoices(key, state.foundation), state.foundation[key])}</select></div>`).join('');
+}
+
+function pmFields(): string {
+  const pm = state.pmIntegration;
+  return '<section id="pm"><h2>PM Integration</h2><div class="field"><label for="pm-provider">PM Integration</label><select id="pm-provider">' + ['none', 'parallax', 'custom'].map(value => '<option value="' + value + '" ' + (pm.provider === value ? 'selected' : '') + '>' + (value === 'none' ? 'None' : value === 'parallax' ? 'Parallax' : 'Custom') + '</option>').join('') + '</select></div>' + (pm.provider === 'none' ? '' : '<div class="field"><label for="pm-url">API URL</label><input id="pm-url" type="url" value="' + escape(pm.apiUrl) + '" maxlength="2000" placeholder="https://portal.example.com"></div><div class="field"><label for="pm-key">API Key</label><input id="pm-key" type="password" maxlength="4096" autocomplete="new-password" placeholder="API key or access token"></div>' + (pm.provider === 'custom' ? '<div class="field"><span>API contract</span><button id="pm-contract" type="button">Select contract document</button></div><p class="muted">' + escape(pm.contract?.name || 'No contract selected') + '</p>' : '') + '<p class="muted">Stored only in this project?s ignored local config. Initial sync runs at creation; later builds update project/tasks. Assets and releases remain queued.</p>') + '</section>';
 }
 
 function componentRows(): string {
@@ -75,6 +81,7 @@ function render(): void {
   <main class="content" aria-label="Project definition"><div class="content-heading"><h1>Project Builder</h1><button id="toggle-review" aria-expanded="${!reviewCollapsed}" aria-controls="review">${reviewCollapsed ? 'Show' : 'Hide'} review</button></div><fieldset id="definition" ${busy || completed ? 'disabled' : ''}>
   ${custom ? '' : easyView(state)}
   <section id="project"><div class="section-heading"><h2>Project</h2><div class="config-actions"><button id="import-config" type="button">Import JSON</button><button id="export-config" type="button">Export JSON</button></div></div><div class="project-fields">${textField('parentPath', 'Parent folder', 2000)}${textField('name', 'Repository name', 100)}${textField('displayName', 'Display name', 100)}${textField('description', 'Description', 350)}${textField('tagline', 'Tagline', 100, false)}<div class="field"><span>Publishing</span><label class="check"><input type="checkbox" id="publish" ${state.publishToGitHub ? 'checked' : ''}>Publish to GitHub</label></div><div class="field"><span>Visibility</span><label class="check"><input type="checkbox" id="private" ${state.isPrivate ? 'checked' : ''} ${state.publishToGitHub ? '' : 'disabled'}>Private repository</label></div><p class="muted">${state.publishToGitHub ? 'VS Code will request GitHub access when you create the project.' : 'Creates a local Git repository. No sign-in or network connection required.'}</p></div></section>
+  ${pmFields()}
   ${custom ? `<section id="application"><h2>Application</h2><div class="field"><span id="model-label">Model</span><div class="segments" role="group" aria-labelledby="model-label">${applicationTypes.map(c => `<label title="${escape(c.description)}"><input type="radio" name="model" value="${c.id}" ${a.applicationType === c.id ? 'checked' : ''}><span>${c.id === 'web' ? 'Web' : c.id === 'client-server' ? 'Client + server' : c.id === 'local' ? 'Local' : 'VS Code plug-in'}</span></label>`).join('')}</div></div>${foundationFields(['platform'])}</section>` : ''}
   ${custom ? '<section id="server"><h2>Server requirements <small>(optional)</small></h2>' : `<details id="server" ${serverExpanded ? 'open' : ''}><summary>Server requirements <small>(optional)</small></summary><div class="server-options">`}<label class="check"><input type="checkbox" id="constrain" ${state.serverConstraints.enabled ? 'checked' : ''} ${local && custom ? 'disabled' : ''}>Constrain to server capabilities</label>
   ${local && custom ? '<p class="muted">No hosted service in this application model.</p>' : `<div class="two-column server-fields"><div class="field"><label for="hosting">Host</label><select id="hosting" ${!state.serverConstraints.enabled ? 'disabled' : ''}>${options(hostingChoices, state.serverConstraints.hosting)}</select></div><div class="field"><label for="server-database">Database</label><select id="server-database" ${!state.serverConstraints.enabled ? 'disabled' : ''}>${options(databaseChoices, state.serverConstraints.databases)}</select></div></div>${!state.serverConstraints.enabled ? '<p class="muted">Server capabilities are unverified assumptions.</p>' : ''}`}${custom ? '</section>' : '</div></details>'}
@@ -90,6 +97,8 @@ function render(): void {
   <dialog id="replace-preset" aria-labelledby="replace-title" aria-describedby="replace-description"><h2 id="replace-title">Replace custom stack?</h2><p id="replace-description">Existing stack-specific choices will be replaced. Project details and compatible UX preferences will be kept.</p><div class="dialog-actions"><button id="keep-custom">Keep current configuration</button><button id="confirm-preset" class="primary">Replace stack</button></div></dialog>`;
   const passwordInput = document.getElementById('bootstrap-password') as HTMLInputElement | null;
   if (passwordInput) passwordInput.value = password;
+  const pmKeyInput = document.getElementById('pm-key') as HTMLInputElement | null;
+  if (pmKeyInput) pmKeyInput.value = pmApiKey;
   (document.querySelector('.workspace') as HTMLElement).style.setProperty('--review-width', `${reviewWidth}px`);
   document.querySelector('.content')!.scrollTop = scroll;
   document.querySelector('.workspace')!.scrollTop = workspaceScroll;
@@ -102,15 +111,18 @@ function renderReview(): void {
   const a = state.foundation.architecture;
   const { sqlite } = resolveIntegrations(state.foundation);
   const errors = builderErrors(state);
+  if (!busy && !completed && state.pmIntegration.provider !== 'none' && !pmApiKey) errors.push('Enter the PM API Key to create this project. The key is not saved in drafts.');
+  else if (!busy && !completed && state.pmIntegration.provider !== 'none' && /[\x00-\x20\x7f]/.test(pmApiKey)) errors.push('The PM API Key must not contain whitespace or control characters.');
   const advisories = builderAdvisories(state);
   const visible = advisories.filter(w => !suppressed.includes(w.id));
   const hidden = advisories.length - visible.length;
   const term = (label: string, value: string) => `<dt>${label}</dt><dd>${escape(value)}</dd>`;
-  document.getElementById('review')!.innerHTML = `<h2>Build review</h2><label class="review-size" for="review-width">Panel width<input id="review-width" type="range" min="240" max="480" value="${reviewWidth}"></label><h3>Selected configuration</h3><dl>${term('Model', applicationTypes.find(c => c.id === a.applicationType)!.label)}${term('Client', frontendChoices.find(c => c.id === a.frontend)!.label)}${term('API', backendChoices.find(c => c.id === a.backend)!.label)}${term('Storage', a.database)}${sqlite ? term('Provider', `${sqlite.provider} (${sqlite.source})`) : ''}${term('Repository', `${state.name || 'Not named'} (${state.publishToGitHub ? state.isPrivate ? 'private GitHub' : 'public GitHub' : 'local only'})`)}${term('Location', state.parentPath || 'Not selected')}</dl>
-  <section class="validation ${errors.length ? 'invalid' : 'valid'}"><h3>${icon(errors.length ? 'alert-triangle' : 'check-circle-2')}${errors.length ? `${errors.length} blocking issue${errors.length === 1 ? '' : 's'}` : 'No blocking conflicts'}</h3>${errors.length ? `<ul>${errors.map(e => `<li>${escape(e)}</li>`).join('')}</ul>` : ''}</section>
+  document.getElementById('review')!.innerHTML = `<h2>Build review</h2><label class="review-size" for="review-width">Panel width<input id="review-width" type="range" min="240" max="480" value="${reviewWidth}"></label><h3>Selected configuration</h3><dl>${term('Model', applicationTypes.find(c => c.id === a.applicationType)!.label)}${term('Client', frontendChoices.find(c => c.id === a.frontend)!.label)}${term('API', backendChoices.find(c => c.id === a.backend)!.label)}${term('Storage', a.database)}${sqlite ? term('Provider', `${sqlite.provider} (${sqlite.source})`) : ''}${term('Repository', `${state.name || 'Not named'} (${state.publishToGitHub ? state.isPrivate ? 'private GitHub' : 'public GitHub' : 'local only'})`)}${term('Location', state.parentPath || 'Not selected')}${term('PM', state.pmIntegration.provider === 'none' ? 'None' : state.pmIntegration.provider === 'parallax' ? 'Parallax' : 'Custom')}</dl>
+  <section class="validation ${errors.length ? 'invalid' : 'valid'}"><h3>${icon(errors.length ? 'alert-triangle' : 'check-circle-2')}${errors.length ? `${errors.length} blocking issue${errors.length === 1 ? '' : 's'}` : 'No blocking conflicts'}</h3>${errors.length ? `<ul>${errors.map(e => `<li>${escape(e)}</li>`).join('')}</ul>` : ''}${state.publishToGitHub && /[\x00-\x1f\x7f-\x9f]/.test(state.description) ? '<button id="single-line-description" type="button">Use single-line description</button>' : ''}</section>
   <section class="advisories ${visible.length ? '' : 'clear'}"><h3>${visible.length ? icon('alert-triangle') : ''}Maintenance advisories (${visible.length})</h3>${visible.map(w => `<article class="advisory"><h4>${escape(w.title)}</h4><p>${escape(w.message)}</p><div class="advisory-actions"><button data-research="${escape(w.id)}" class="link-button" title="Search Google for this technology combination">${icon('external-link')}Research</button><label class="check"><input type="checkbox" data-suppress="${escape(w.id)}">Suppress</label></div></article>`).join('')}${hidden ? `<p class="muted">${hidden} advisory acknowledgment${hidden === 1 ? '' : 's'} saved.</p>` : ''}<button id="restore-advisories" class="secondary">${icon('rotate-ccw')}Restore advisories</button></section>
   <section class="output"><h3>Output</h3><ul><li>AGENTS.md</li><li>PROJECT_FUNCTIONALITY.md</li><li>docs/PROJECT_FOUNDATION.md</li><li>manifest.json</li><li>Planning, ledger &amp; handoff tools</li></ul></section>`;
-  document.querySelectorAll<HTMLButtonElement>('.create').forEach(button => { button.disabled = busy || completed || errors.length > 0 || (state.foundation.adminSetup === 'password' && password.length < 15); button.textContent = busy ? 'Creating...' : completed ? 'Created' : state.publishToGitHub ? 'Create & Publish' : 'Create Project'; });
+  document.querySelectorAll<HTMLButtonElement>('.create').forEach(button => { button.disabled = busy || completed || errors.length > 0 || (state.foundation.adminSetup === 'password' && password.length < 15) || (state.pmIntegration.provider !== 'none' && (!pmApiKey || /[\x00-\x20\x7f]/.test(pmApiKey))); button.textContent = busy ? 'Creating...' : completed ? 'Created' : state.publishToGitHub ? 'Create & Publish' : 'Create Project'; });
+  document.getElementById('single-line-description')?.addEventListener('click', () => update({ ...state, description: state.description.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, ' ').trim() }, 'GitHub description normalized'));
   const statusElement = document.getElementById('status')!;
   statusElement.textContent = status;
   statusElement.classList.toggle('error', failed);
@@ -128,7 +140,9 @@ function renderReview(): void {
 
 function update(next: BuilderState, message = 'Configuration updated'): void {
   const before = state.foundation;
+  const previousPM = state.pmIntegration.provider;
   state = next;
+  if (state.pmIntegration.provider !== previousPM) pmApiKey = '';
   if (state.foundation.adminSetup !== 'password') password = '';
   const adjusted = Object.keys(labels).filter(key => key in before && before[key as FoundationKey] !== state.foundation[key as FoundationKey]);
   status = adjusted.length ? `${message}; adjusted ${adjusted.map(key => labels[key as FoundationKey]).join(', ')}` : message;
@@ -152,6 +166,10 @@ function navigateSection(id: string): void {
 }
 
 function bindControls(): void {
+  document.getElementById('pm-provider')!.addEventListener('change', event => update({ ...state, pmIntegration: { provider: (event.target as HTMLSelectElement).value as 'none' | 'parallax' | 'custom', apiUrl: state.pmIntegration.apiUrl } }, 'PM integration updated'));
+  document.getElementById('pm-url')?.addEventListener('input', event => { state.pmIntegration.apiUrl = (event.target as HTMLInputElement).value; saveDraft(); renderReview(); });
+  document.getElementById('pm-key')?.addEventListener('input', event => { pmApiKey = (event.target as HTMLInputElement).value; renderReview(); });
+  document.getElementById('pm-contract')?.addEventListener('click', () => host.postMessage({ type: 'browseContract' }));
   document.getElementById('toggle-review')!.addEventListener('click', () => { reviewCollapsed = !reviewCollapsed; saveDraft(); render(); });
   document.getElementById('import-config')!.addEventListener('click', () => host.postMessage({ type: 'import' }));
   document.getElementById('export-config')!.addEventListener('click', () => host.postMessage({ type: 'export', state }));
@@ -213,8 +231,8 @@ function bindControls(): void {
   document.getElementById('bootstrap-password')?.addEventListener('input', event => { password = (event.target as HTMLInputElement).value; renderReview(); });
   document.querySelectorAll('.create').forEach(button => button.addEventListener('click', () => {
     if (busy || completed || builderErrors(state).length) return;
-    host.postMessage({ type: 'create', state, password });
-    password = ''; busy = true; status = 'Validating project...'; failed = false; render();
+    host.postMessage({ type: 'create', state, password, pmApiKey });
+    password = ''; pmApiKey = ''; busy = true; status = 'Validating project...'; failed = false; render();
   }));
 }
 
@@ -229,15 +247,17 @@ window.addEventListener('message', event => {
       activeSection = visibleNavigation().some(([id]) => id === stored?.activeSection) ? stored!.activeSection! : mode === 'easy' ? 'presets' : 'project';
     } catch { state = parseBuilder(message.state); mode = 'easy'; activeSection = 'presets'; }
     suppressed = message.suppressed; busy = message.busy; render();
+  } else if (message.type === 'contract') {
+    if (state.pmIntegration.provider === 'custom') update({ ...state, pmIntegration: { ...state.pmIntegration, contract: message.contract } }, 'PM contract selected');
   } else if (message.type === 'imported') {
-    password = ''; completed = false;
+    password = ''; pmApiKey = ''; completed = false;
     update(parseBuilder(message.state), 'Configuration imported; review the destination before creating');
   } else if (message.type === 'notice') { status = message.message; renderReview(); }
   else if (message.type === 'folder') update({ ...state, parentPath: message.path }, 'Parent folder selected');
   else if (message.type === 'suppressions') { suppressed = message.suppressed; renderReview(); }
   else if (message.type === 'busy' || message.type === 'progress') { busy = true; failed = false; status = message.message; render(); }
   else if (message.type === 'complete' || message.type === 'error') {
-    busy = message.busy === true; password = ''; completed = message.type === 'complete'; failed = !completed; status = message.message;
+    busy = message.busy === true; password = ''; pmApiKey = ''; completed = message.type === 'complete'; failed = !completed; status = message.message;
     if (completed) host.setState(undefined);
     render();
   }

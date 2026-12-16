@@ -44,7 +44,7 @@ a per-user installation directory and a multi-resolution .ico. Use the generated
 packaging helper to produce high-DPI square WizardSmallImage files and large
 logo/name/tagline panels with the 164:314 ratio. The Inno large-image directive is
 WizardImageFile. Require Inno Setup 6.6+ and name the x64 installer
-<appName>-major.minor.patch-x64.exe. Read docs/developer/installer.md for the exact
+<projectName>-major.minor.patch-win64.exe. Read docs/developer/installer.md for the exact
 asset dimensions and runtime payload contract. Package only the client in a
 client/server architecture; deploy its API and database separately.
 

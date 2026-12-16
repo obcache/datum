@@ -5,6 +5,7 @@ import { ProjectSpec, ScaffoldFile } from './types';
 import { foundationFiles, foundationFor, generatorVersion } from './projectDocs';
 import { foundationConflicts, foundationSummary } from './foundation';
 import { innoFiles } from './inno';
+import { pmFiles, pmScripts, pmIgnore, pmAgentSection } from './pmScaffold';
 
 export function createScaffoldFiles(spec: ProjectSpec): ScaffoldFile[] {
   const foundation = foundationFor(spec);
@@ -36,12 +37,14 @@ export function createScaffoldFiles(spec: ProjectSpec): ScaffoldFile[] {
       'version:bump:major': 'node tools/project-mgmt/version-bump.js major',
       commit: 'node tools/project-mgmt/commit-release.js patch',
       'commit:minor': 'node tools/project-mgmt/commit-release.js minor',
-      'commit:major': 'node tools/project-mgmt/commit-release.js major'
+      'commit:major': 'node tools/project-mgmt/commit-release.js major',
+      ...pmScripts(spec)
     }
   };
 
   const manifest = {
     generator: 'datum',
+    pmIntegration: { provider: spec.pmIntegration?.provider || 'none', ...(spec.pmIntegration?.provider && spec.pmIntegration.provider !== 'none' ? { apiUrl: spec.pmIntegration.apiUrl } : {}) },
     generatorVersion,
     schemaVersion: 3,
     generatedAt: new Date().toISOString(),
@@ -85,10 +88,11 @@ export function createScaffoldFiles(spec: ProjectSpec): ScaffoldFile[] {
 
   const files = normalizeFiles([
     ...foundationFiles(spec),
+    ...pmFiles(spec),
     ...(inno ? innoFiles(spec) : []),
     { path: '.gitattributes', content: '* text=auto eol=lf\n' },
-    { path: '.gitignore', content: gitignoreTemplate() },
-    { path: 'AGENTS.md', content: agentsTemplate(spec) },
+    { path: '.gitignore', content: gitignoreTemplate() + (spec.pmIntegration?.provider && spec.pmIntegration.provider !== 'none' ? pmIgnore : '') },
+    { path: 'AGENTS.md', content: agentsTemplate(spec) + (spec.pmIntegration?.provider && spec.pmIntegration.provider !== 'none' ? '\n' + pmAgentSection : '') },
     { path: 'VERSION', content: '0.1.0\n' },
     { path: 'package.json', content: `${JSON.stringify(packageJson, null, 2)}\n` },
     { path: 'README.md', content: rootReadme(spec) },
@@ -635,7 +639,7 @@ function listTasks() {
   const lines = readTodo().split(/\\r?\\n/);
   const tasks = lines
     .map((line, index) => ({ line, index: index + 1 }))
-    .filter(item => /^\\s*-\\s+\\[[ xX]\\]\\s+/.test(item.line));
+    .filter(item => /^\\s*-\\s+\\[[ xX~]\\]\\s+/.test(item.line));
   if (!tasks.length) {
     console.log('No tasks found.');
     return;

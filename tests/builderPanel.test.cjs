@@ -114,6 +114,20 @@ test('host persists sanitized drafts across panels and imports/exports JSON thro
   assert.equal(sent.at(-1).state.publishToGitHub, false);
   mock.workspace.fs.readFile = async () => Buffer.from('{');
   await assert.rejects(builder.handle(panel, { type: 'import' }), /Invalid JSON/);
-  mock.workspace.fs.stat = async () => ({ size: 300000 });
-  await assert.rejects(builder.handle(panel, { type: 'import' }), /256 KiB/);
+  mock.workspace.fs.stat = async () => ({ size: 2000000 });
+  await assert.rejects(builder.handle(panel, { type: 'import' }), /1 MiB/);
+});
+
+test('PM credentials cross the host boundary only transiently and stay out of replies/drafts', async () => {
+  let captured;
+  const { builder, state, store } = fixture(async input => { captured = input; return true; });
+  state.pmIntegration = { provider: 'parallax', apiUrl: 'https://pm.example.test' };
+  await assert.rejects(builder.handle(panel, { type: 'create', state }), /API key/);
+  const secret = 'masked-pm-key-not-for-state';
+  await builder.handle(panel, { type: 'saveDraft', draft: { document: { ...state, pmApiKey: secret }, mode: 'easy' } });
+  await builder.handle(panel, { type: 'create', state, pmApiKey: secret });
+  assert.equal(captured.pmApiKey, undefined);
+  assert(!JSON.stringify(sent).includes(secret));
+  assert(!JSON.stringify([...store.values()]).includes(secret));
+  assert(!JSON.stringify(captured.spec).includes(secret));
 });

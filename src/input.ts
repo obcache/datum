@@ -11,6 +11,7 @@ import { suggestedParentPath } from './pathPreferences';
 export interface ProjectInput {
   spec: ProjectSpec;
   bootstrapPassword?: string;
+  pmApiKey?: string;
 }
 
 export async function collectProjectSpec(): Promise<ProjectInput | undefined> {

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "tasks": [
+    {
+      "externalId": "todo:meeting-demo",
+      "fields": {
+        "title": "Prepare the project synchronization demo",
+        "body": "Create the initial tasks, rerun the same source, then rename this task while retaining its externalId.",
+        "status": "todo"
+      },
+      "parentExternalIds": []
+    },
+    {
+      "externalId": "todo:verify-retry",
+      "fields": {
+        "title": "Verify repeated synchronization keeps canonical task IDs",
+        "status": "todo"
+      },
+      "parentExternalIds": ["todo:meeting-demo"]
+    }
+  ]
+}

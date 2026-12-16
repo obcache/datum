@@ -6,7 +6,7 @@ import { ProjectSpec, ScaffoldFile } from './types';
 export function innoFiles(spec: ProjectSpec): ScaffoldFile[] {
   const name = (spec.displayName || spec.name).replace(/["{}\r\n]/g, '').trim();
   const tagline = (spec.tagline || spec.description).replace(/[\r\n]/g, ' ').trim();
-  const fileBaseName = name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+|[.-]+$/g, '') || spec.name;
+  const fileBaseName = spec.name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[.-]+|[.-]+$/g, '');
   const hash = createHash('sha256').update(spec.name).digest('hex').slice(0, 32);
   const appId = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-${hash.slice(12, 16)}-${hash.slice(16, 20)}-${hash.slice(20)}`;
   const config = { appName: name, tagline, fileBaseName, appExecutable: `${fileBaseName}.exe`, logoPath: 'assets/brand/logo.png', payloadDir: 'dist/app' };
@@ -52,7 +52,7 @@ WizardImageStretch=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=dist\\installer
-OutputBaseFilename={#MyAppFilename}-{#MyAppVersion}-x64
+OutputBaseFilename={#MyAppFilename}-{#MyAppVersion}-win64
 UninstallDisplayIcon={app}\\{#MyAppExe}
 Compression=lzma2
 SolidCompression=yes
@@ -86,7 +86,7 @@ this installer distributes the desktop client only. Set INNO_SETUP_COMPILER if
 ISCC.exe is not installed at a standard location. npm run package builds the runtime,
 regenerates the assets, synchronizes versions and compiles the installer into:
 
-dist/installer/${fileBaseName}-major.minor.patch-x64.exe
+dist/installer/${fileBaseName}-major.minor.patch-win64.exe
 
 Review display name/tagline and metadata in installer/installer.config.json when
 branding changes. Use a stable AppId across upgrades. Signing and any privileged

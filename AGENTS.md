@@ -118,3 +118,14 @@ The runtime generator version and VSIX filename derive from package.json. Keep
 historical seed provenance and generated-project template versions independent.
 When the layout changes, update version-sync.js/version-show.js and validate patch,
 minor and major bumps in disposable copies, excluding third-party code.
+
+<!-- datum:pm:start -->
+## Project Management Integration
+
+Read docs/developer/pm-integration.md and the supplied API/Custom contract at
+session startup. Keep source planning/tasks, project details and versioned artifacts
+current. PM sync runs after successful builds and packages. Report pending/conflict
+warnings; keep local build results and portal-only work intact. Preserve task ID
+markers through edits and completion. API credentials live only in ignored local
+config; never include them in source, docs, artifacts, payloads or logs.
+<!-- datum:pm:end -->

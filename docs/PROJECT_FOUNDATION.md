@@ -77,7 +77,7 @@ explicitly at creation or publishing recovery. Local creation operates offline.
 
 The trusted extension host owns local JSON/filesystem, Git and credentials. The
 webview uses a validated message bridge with a restrictive local-asset CSP and no
-network or Node access. Persistent settings/drafts remain outside the VSIX.
+network or Node access. Masked keys are transient inputs forwarded to the host. Persistent settings/drafts remain outside the VSIX.
 Versioned JSON configuration import/export excludes passwords and resets publish
 consent. Generated projects may select other architectures; those choices do not
 change Datum's own runtime.
@@ -119,3 +119,12 @@ example application's features or its transcript.
 Selection guidance: [Electron security](https://www.electronjs.org/docs/latest/tutorial/security/),
 [SQLite deployment tradeoffs](https://www.sqlite.org/whentouse.html),
 [OWASP authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html).
+
+## Optional external PM automation
+
+Datum uses Parallax for its own project/task sync. New projects default to None.
+PM is an outbound build-tool integration, not a hosted Datum API or login.
+Private config/state are inside the project root and excluded from Git/artifacts.
+Creation and successful builds sync project/tasks; unavailable sync warns and keeps
+pending changes. Assets/releases are queued until advertised routes exist. Custom
+providers receive a reference contract and adapter hook. See docs/developer/pm-integration.md.

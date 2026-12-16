@@ -18,7 +18,7 @@ function listTasks() {
   const lines = readTodo().split(/\r?\n/);
   const tasks = lines
     .map((line, index) => ({ line, index: index + 1 }))
-    .filter(item => /^\s*-\s+\[[ xX]\]\s+/.test(item.line));
+    .filter(item => /^\s*-\s+\[[ xX~]\]\s+/.test(item.line));
   if (!tasks.length) {
     console.log('No tasks found.');
     return;

@@ -7,6 +7,7 @@ export interface ProjectSpec {
   displayName?: string;
   tagline?: string;
   foundation?: import('./foundation').ProjectFoundation;
+  pmIntegration?: import('./pmIntegration').PMIntegration;
 }
 
 export interface GitHubUser {

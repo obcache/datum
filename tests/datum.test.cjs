@@ -86,6 +86,53 @@ test('publication requires an explicit flag and authentication failure creates n
   await assert.rejects(fs.access(path.join(parent, 'online')));
 });
 
+test('failed publication unlocks creation before notification dismissal while preserving its Open Project action', async t => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'datum-notification-'));
+  const { GitHubClient } = require('../dist/github');
+  const originalSession = vscode.authentication.getSession;
+  const originalNotice = vscode.window.showErrorMessage;
+  const originalUser = GitHubClient.prototype.getCurrentUser;
+  const originalAvailable = GitHubClient.prototype.assertRepositoryAvailable;
+  const originalCreate = GitHubClient.prototype.createRepository;
+  let chooseNotice;
+  t.after(async () => {
+    chooseNotice?.(undefined);
+    vscode.authentication.getSession = originalSession;
+    vscode.window.showErrorMessage = originalNotice;
+    GitHubClient.prototype.getCurrentUser = originalUser;
+    GitHubClient.prototype.assertRepositoryAvailable = originalAvailable;
+    GitHubClient.prototype.createRepository = originalCreate;
+    await fs.rm(parent, { recursive: true, force: true });
+  });
+  vscode.authentication.getSession = async () => ({ accessToken: 'test-token' });
+  GitHubClient.prototype.getCurrentUser = async () => ({ login: 'example' });
+  GitHubClient.prototype.assertRepositoryAvailable = async () => {};
+  GitHubClient.prototype.createRepository = async () => { throw new Error('GitHub POST /user/repos failed (HTTP 422): Repository.description: invalid control character'); };
+  vscode.window.showErrorMessage = (message, ...actions) => {
+    calls.push(['error', message, actions]);
+    return new Promise(resolve => { chooseNotice = resolve; });
+  };
+  calls.length = 0;
+  const input = { spec: { name: 'preserved', parentPath: parent, description: 'Audio\npresets', isPrivate: false, publishToGitHub: true } };
+  let timeout;
+  try {
+    const result = await Promise.race([
+      createProject(context, output, input, () => {}),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Creation is waiting for notification dismissal')), 3000); })
+    ]);
+    assert.equal(result, false);
+  } finally { clearTimeout(timeout); }
+  const root = path.join(parent, 'preserved');
+  const metadata = JSON.parse(await fs.readFile(path.join(root, 'tools/project-mgmt/manifest.json'), 'utf8'));
+  assert.equal(metadata.project.description, 'Audio\npresets');
+  assert.equal(input.bootstrapPassword, undefined);
+  assert.equal(git(root, 'remote'), '');
+  assert.deepEqual(calls.find(call => call[0] === 'error')[2], ['Open Project']);
+  chooseNotice('Open Project');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(calls.find(call => call[0] === 'command')[2].fsPath, root);
+});
+
 test('Datum patch, minor and major bumps synchronize explicit version targets and preserve template/dependency versions', async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'datum-version-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -112,4 +159,36 @@ test('all generated active branding uses Datum and generated projects retain dis
   const files = createScaffoldFiles({ name: 'branding', description: 'Brand smoke', isPrivate: false });
   for (const file of files) assert.doesNotMatch(file.content, /Reponator|reponator|planned successor name for Datum/, file.path);
   assert.equal(JSON.parse(files.find(file => file.path === 'package.json').content).version, '0.1.0');
+});
+
+test('creating a Parallax project automatically registers it through the scaffold client and persists its ID privately', async t => {
+  const http = require('node:http');
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'datum-create-pm-'));
+  const token = 'creation-test-key-with-no-real-authority';
+  const priorToken = process.env.PARALLAX_API_TOKEN;
+  process.env.PARALLAX_API_TOKEN = '';
+  let registrations = 0;
+  const server = http.createServer((request, response) => {
+    const resource = new URL(request.url, 'http://localhost').searchParams.get('resource');
+    response.setHeader('Content-Type', 'application/json');
+    if (request.headers.authorization !== 'Bearer ' + token) { response.statusCode = 401; response.end(JSON.stringify({ error: { message: 'Wrong test credential' } })); return; }
+    const send = data => response.end(JSON.stringify({ apiVersion: '1', data }));
+    if (resource === 'capabilities') return send({ resources: ['project-sync', 'projects', 'project'], features: { atomicSync: true }, limits: { syncTasks: 50, requestBytes: 1048576, pageSize: 100 } });
+    if (resource === 'project') { response.statusCode = 404; response.end(JSON.stringify({ apiVersion: '1', error: { message: 'Not found' } })); return; }
+    if (resource === 'projects') return send({ items: [], nextCursor: null });
+    if (resource === 'project-sync') { registrations++; request.resume(); request.on('end', () => send({ project: { id: 'created-project', revision: 1 }, tasks: [] })); return; }
+    response.statusCode = 400; response.end('{}');
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(async () => { priorToken === undefined ? delete process.env.PARALLAX_API_TOKEN : process.env.PARALLAX_API_TOKEN = priorToken; await new Promise(resolve => server.close(resolve)); await fs.rm(parent, { recursive: true, force: true }); });
+  const apiUrl = `http://127.0.0.1:${server.address().port}/api/index.php?route=api-v1`;
+  const input = { spec: { name: 'created-pm', displayName: 'Created PM', parentPath: parent, description: 'Automatic PM registration', isPrivate: true, foundation: changeModel(defaultBuilder(), 'plugin').foundation, pmIntegration: { provider: 'parallax', apiUrl } }, pmApiKey: token };
+  calls.length = 0;
+  assert.equal(await createProject(context, output, input, () => {}), true);
+  const root = path.join(parent, 'created-pm');
+  const config = JSON.parse(await fs.readFile(path.join(root, '.parallax/config.json'), 'utf8'));
+  assert.equal(config.projectId, 'created-project'); assert.equal(config.apiKey, token);
+  assert.equal(registrations, 1); assert.equal(input.pmApiKey, undefined);
+  assert(!JSON.stringify(calls).includes(token));
+  assert.equal(git(root, 'check-ignore', '.parallax/config.json'), '.parallax/config.json');
 });

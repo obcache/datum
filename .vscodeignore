@@ -8,3 +8,6 @@
 !dist/assets/inno/*.cjs
 !dist/assets/brand/*.svg
 !dist/assets/brand/*.png
+!dist/assets/pm/*.mjs
+!dist/assets/pm/*.json
+!dist/assets/pm/*.md

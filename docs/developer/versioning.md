@@ -21,3 +21,12 @@ A request to commit implies a patch bump unless a major/minor bump is specified.
 The existing commit scripts bump, stage all changes, commit and push when a remote
 exists. Run them only when that release action is requested. No commit is part of
 the initial import request. The build/package/check/test names remain stable.
+
+## PM and installer versions
+
+The PM feature is Datum 0.2.0. PM config/OpenAPI schema versions are independent of
+release versions. Installed integration generatorVersion records the tooling revision
+and updates during installation/upgrade; historical scaffold provenance stays fixed.
+PM release queue entries record the binary filename version when available, otherwise
+the current package version. Inno defaults to projectName-major.minor.patch-win64.exe;
+its compiler helper reads package.json and synchronizes setup.iss before compilation.

@@ -18,7 +18,7 @@ test('Inno seed produces real multi-resolution assets and compiles the expected 
   assert(iss.includes('WizardStyle=modern dark'));
   assert(iss.includes('PrivilegesRequired=lowest'));
   assert(iss.includes('DefaultDirName={localappdata}'));
-  assert(iss.includes('OutputBaseFilename={#MyAppFilename}-{#MyAppVersion}-x64'));
+  assert(iss.includes('OutputBaseFilename={#MyAppFilename}-{#MyAppVersion}-win64'));
   assert(iss.includes('#error Inno Setup 6.6'));
   await writeScaffoldFiles(root, files);
   await fs.mkdir(path.join(root, 'assets/brand'), { recursive: true });
@@ -54,7 +54,7 @@ test('Inno seed produces real multi-resolution assets and compiles the expected 
   await fs.writeFile(path.join(root, 'dist/app', config.appExecutable), 'Installer payload fixture; not executed.');
   env.INNO_SETUP_COMPILER = compiler;
   run(['tools/packaging/build-inno.cjs']);
-  const artifact = path.join(root, 'dist/installer/Dense-App-0.1.0-x64.exe');
+  const artifact = path.join(root, 'dist/installer/dense-app-0.1.0-win64.exe');
   assert((await fs.stat(artifact)).size > 100_000);
   assert.equal((await fs.readFile(artifact)).subarray(0, 2).toString(), 'MZ');
 });

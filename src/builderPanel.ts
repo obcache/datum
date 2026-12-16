@@ -1,12 +1,13 @@
 import * as vscode from 'vscode';
 import { randomBytes } from 'node:crypto';
-import { resolve } from 'node:path';
+import { resolve, basename } from 'node:path';
 import { builderAdvisories, builderSpec, defaultBuilder, parseBuilder } from './builder';
 import { builderHtml } from './builderHtml';
 import { suggestedParentPath } from './pathPreferences';
 import type { ProjectInput } from './input';
 import { exportBuilder, importBuilder, maxDocumentBytes } from './interchange';
 import { builderDraftKey, builderLayoutKey, parseDraft } from './builderPreferences';
+import { validatePMCredentials } from './pmIntegration';
 
 type CreateProject = (input: ProjectInput, report: (message: string) => void) => Promise<boolean>;
 const suppressionKey = 'builder.suppressedAdvisories.v1';
@@ -54,6 +55,14 @@ export class BuilderPanel {
       return;
     }
     if (this.creating) throw new Error('Project creation is already running.');
+    if (message.type === 'browseContract') {
+      const selected = await vscode.window.showOpenDialog({ canSelectMany: false, canSelectFolders: false, canSelectFiles: true, filters: { 'PM contract document': ['md', 'txt', 'json', 'yaml', 'yml'] }, openLabel: 'Select PM contract' });
+      if (!selected?.[0]) return;
+      if ((await vscode.workspace.fs.stat(selected[0])).size > 200000) throw new Error('PM contract document exceeds 200,000 bytes.');
+      const content = Buffer.from(await vscode.workspace.fs.readFile(selected[0])).toString('utf8');
+      this.post(panel, { type: 'contract', contract: { name: basename(selected[0].fsPath), content } });
+      return;
+    }
     if (message.type === 'saveDraft') {
       const draft = parseDraft(message.draft);
       const { document: _document, ...layout } = draft;
@@ -64,7 +73,7 @@ export class BuilderPanel {
     if (message.type === 'import') {
       const selected = await vscode.window.showOpenDialog({ canSelectMany: false, canSelectFolders: false, canSelectFiles: true, filters: { 'Datum configuration': ['json'] }, openLabel: 'Import configuration' });
       if (!selected?.[0]) return;
-      if ((await vscode.workspace.fs.stat(selected[0])).size > maxDocumentBytes) throw new Error('Datum configuration exceeds 256 KiB.');
+      if ((await vscode.workspace.fs.stat(selected[0])).size > maxDocumentBytes) throw new Error('Datum configuration exceeds 1 MiB.');
       const state = importBuilder(Buffer.from(await vscode.workspace.fs.readFile(selected[0])).toString('utf8'));
       this.post(panel, { type: 'imported', state });
       return;
@@ -101,6 +110,9 @@ export class BuilderPanel {
     }
     if (message.type !== 'create') throw new Error('Unknown builder action.');
     const spec = builderSpec(state, this.suppressions());
+    const pmApiKey = typeof message.pmApiKey === 'string' ? message.pmApiKey : undefined;
+    delete message.pmApiKey;
+    validatePMCredentials(state.pmIntegration, pmApiKey);
     spec.parentPath = resolve(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath || process.cwd(), spec.parentPath);
     let password: string | undefined;
     if (state.foundation.adminSetup === 'password') {
@@ -112,7 +124,7 @@ export class BuilderPanel {
     this.creating = true;
     this.icon('active');
     this.post(panel, { type: 'busy', message: state.publishToGitHub ? 'Validating project and GitHub access...' : 'Validating local project...' });
-    const input: ProjectInput = { spec, bootstrapPassword: password };
+    const input: ProjectInput = { spec, bootstrapPassword: password, pmApiKey };
     password = undefined;
     try {
       const success = await this.createProject(input, text => this.post(panel, { type: 'progress', message: text }));
@@ -122,6 +134,6 @@ export class BuilderPanel {
     } catch (error) {
       this.icon('warning');
       throw error;
-    } finally { input.bootstrapPassword = undefined; this.creating = false; }
+    } finally { input.bootstrapPassword = undefined; input.pmApiKey = undefined; this.creating = false; }
   }
 }

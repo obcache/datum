@@ -1,6 +1,6 @@
 {
   "name": "datum",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "private": false,
   "description": "Seed local projects with a Durable Context Framework: graphical foundations, planning, handoffs and versioning.",
   "scripts": {
@@ -26,7 +26,12 @@
     "build:webview": "esbuild src/webview/main.ts --bundle --format=iife --platform=browser --target=es2022 --outfile=dist/webview.js --minify",
     "watch": "node tools/watch.cjs",
     "check": "tsc --noEmit -p ./ && tsc -p tsconfig.webview.json",
-    "vscode:prepublish": "npm run build"
+    "vscode:prepublish": "npm run build",
+    "pm:sync": "node tools/integrations/pm-sync.mjs",
+    "pm:sync:dry": "node tools/integrations/pm-sync.mjs --dry-run",
+    "pm:collect": "node tools/integrations/pm-sync.mjs --collect-only",
+    "postbuild": "node tools/integrations/pm-sync.mjs --after-build",
+    "postpackage": "node tools/integrations/pm-sync.mjs --after-build"
   },
   "displayName": "Datum",
   "publisher": "local-tools",
@@ -44,7 +49,9 @@
   "activationEvents": [
     "onStartupFinished",
     "onCommand:datum.createProject",
-    "onCommand:datum.finishPublishing"
+    "onCommand:datum.finishPublishing",
+    "onCommand:datum.addToCurrentProject",
+    "onCommand:datum.upgradeCurrentProject"
   ],
   "extensionKind": [
     "workspace"
@@ -65,6 +72,16 @@
       {
         "command": "datum.finishPublishing",
         "title": "Finish Publishing Project",
+        "category": "Datum"
+      },
+      {
+        "command": "datum.addToCurrentProject",
+        "title": "Add to Current Project",
+        "category": "Datum"
+      },
+      {
+        "command": "datum.upgradeCurrentProject",
+        "title": "Upgrade Current Project",
         "category": "Datum"
       }
     ],

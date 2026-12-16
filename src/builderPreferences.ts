@@ -15,7 +15,7 @@ export interface BuilderDraft {
 export function parseDraft(value: unknown): BuilderDraft {
   if (!value || typeof value !== 'object') throw new Error('Invalid builder draft.');
   const raw = value as Record<string, unknown>;
-  const sections = ['presets', 'project', 'application', 'server', 'components', 'ux', 'access', 'delivery', 'review'];
+  const sections = ['presets', 'project', 'application', 'server', 'components', 'ux', 'access', 'delivery', 'pm', 'review'];
   return {
     document: parseBuilder(raw.document),
     activeSection: typeof raw.activeSection === 'string' && sections.includes(raw.activeSection) ? raw.activeSection : 'project',
