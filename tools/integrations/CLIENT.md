@@ -1,3 +1,8 @@
+> Datum delivery update: the wrapper also supports verified project artwork and
+> unlisted release uploads. Read [API.md](API.md) and the generated PM guide for
+> scopes, formats, resumable chunks and private credentials. The transport reference
+> below describes the standalone project/task client; use pm-sync.mjs for Datum.
+
 # Datum wrapper and supplied transport
 
 Use npm run pm:sync (pm-sync.mjs) for Datum projects. The wrapper reads apiKey
@@ -109,5 +114,5 @@ Use a disposable project and a dedicated integration with `projects.read`,
 6. Revoke the test token; confirm the CLI refuses further writes and existing
    project/task records remain.
 
-The [OpenAPI contract](openapi.json) describes the HTTP contract,
+The [OpenAPI contract](API.md) describes the HTTP contract,
 authorization, retries, dry-run behavior and supported first-slice operations.

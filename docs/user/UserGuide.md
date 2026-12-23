@@ -89,18 +89,63 @@ Custom asks for a contract document, copied to docs/developer/pm-contract.*. It
 provides tools/integrations/pm-custom.mjs for a coding agent to implement against
 that document. The default hook warns until implemented; it does not guess routes.
 
-For an existing trusted workspace, use Datum: Add to Current Project. Use Datum:
-Upgrade Current Project to refresh managed tooling. Both ask for PM settings, keep
-an existing local key if you leave the masked field blank, discover the matching
-project and reconcile source tasks/history. Backups stay in .datum-backups/.
-Ambiguous matches or locally edited managed clients are reported for review.
+For an existing trusted workspace, run **Datum: Update Current Project**. It adds
+the framework when absent or refreshes managed tooling when already installed.
+Valid saved portal/API URLs, local or environment keys, and Custom contracts are
+reused without asking again. Only missing settings or an ambiguous project choice
+need input. Base-host URLs and full API URLs are both supported.
+
+The command verifies the connection, searches authorized existing projects, retains
+a working canonical ID, and repairs stale IDs only through verified discovery or
+your explicit selection. It never creates a replacement merely because a saved
+project is inaccessible. Ensure existing projects are selected in the integration
+access list. Case-insensitive exact names and recorded repository aliases support
+discovery; ambiguous matches require your choice.
+
+Update explicitly reconciles the project even if an earlier installation was marked
+adopted. The canonical portal name and manual text outside Datum?s managed context
+are preserved; the previous description is backed up privately. Ordinary builds
+retain competing edits for review. Source task conflicts are reported without
+forcing them away. Backups stay in .datum-backups/. Customized framework helpers
+are preserved; edited integration runtime files require review.
+
+An edited or older untracked config.example.json is preserved and listed in Datum
+Output without blocking Update. The active settings remain in ignored config.json.
+Sync never changes the example. Windows line endings and UTF-8 BOM alone do not
+count as integration-code edits. Pending records and resumable uploads remain
+queued while the local tooling is updated.
+
+Update synchronizes project/task history and stages asset inventory. Successful
+builds/packages deliver images/binaries; pm:upload retries delivery independently.
+The former Add/Upgrade command IDs remain compatibility aliases for existing
+keybindings, while the Command Palette exposes the single Update command.
 
 Builds/packages run PM sync after success. A failed sync warns and keeps pending
 work; npm run pm:sync retries explicitly, pm:sync:dry validates remote behavior and
 pm:collect stages local metadata. Preserve task-ID comments when editing checklists;
 checking a task complete updates the same portal task. Conflicts preserve both sides.
 
-Assets and distribution files are inventoried in a local asset-queue.json. Uploads
-and messaging await an API contract and are not attempted by this build. No PHP
-runtime is required by the supplied Node integration client. Details and exact file
-paths are in docs/developer/pm-integration.md.
+Assets and distribution files are inventoried in a private asset-queue.json.
+Parallax uploads supported images/packages after successful builds and packages,
+resumes verified chunks after interruption, and reuses canonical records on retries.
+Images become additive reference/screenshot records; binaries become unlisted release drafts.
+Automatic sync preserves the primary cover and existing media roles.
+Public listing, publication placement and messaging are separate actions.
+
+The integration needs assets.read/write and releases.read/write plus access to the
+existing project. Registration permission alone does not grant access to pre-existing
+projects. Unsupported SVG/ICO and other formats remain queued without conversion.
+Use npm run pm:upload to retry delivery independently of project/task conflicts;
+add -- --dry-run to check without sending binary bytes. New integration credentials
+require explicit Update or pm:sync --reconcile review before task writes, preserving
+source identities across different integration namespaces. Existing portal metadata
+is preserved; competing field changes remain pending for review.
+
+No PHP runtime is required locally. Details and exact file paths are in
+docs/developer/pm-integration.md.
+
+To inspect a connection without changing files or portal data, run npm run pm:inspect.
+Errors identify the request/resource: GET capabilities 404 points to the API path;
+GET project 404 points to canonical identity/access; POST project-sync 409 is a
+source/portal conflict. An absent external source lookup alone can be normal
+before initial binding. Don?t replace a working API key to resolve a project 404.

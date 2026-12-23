@@ -24,3 +24,6 @@ release/
 tools/project-mgmt/.codex-bundle/
 tools/project-mgmt/chat-handoffs/
 docs/handoffs/handoff-*.md
+
+.parallax/reconciliation.json
+.pm/reconciliation.json

@@ -40,8 +40,9 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(output,
     vscode.commands.registerCommand('datum.createProject', () => builder.show()),
     vscode.commands.registerCommand('datum.finishPublishing', run(() => finishPublishing(context, output))),
-    vscode.commands.registerCommand('datum.addToCurrentProject', run(() => configureCurrentProject(output, 'add'))),
-    vscode.commands.registerCommand('datum.upgradeCurrentProject', run(() => configureCurrentProject(output, 'upgrade')))
+    vscode.commands.registerCommand('datum.updateCurrentProject', run(() => configureCurrentProject(output))),
+    vscode.commands.registerCommand('datum.addToCurrentProject', run(() => configureCurrentProject(output))),
+    vscode.commands.registerCommand('datum.upgradeCurrentProject', run(() => configureCurrentProject(output)))
   );
   void completeProjectOpen(context).catch(error => output.appendLine(`Project open: ${String(error)}`));
 }

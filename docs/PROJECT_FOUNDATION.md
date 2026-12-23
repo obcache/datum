@@ -126,5 +126,11 @@ Datum uses Parallax for its own project/task sync. New projects default to None.
 PM is an outbound build-tool integration, not a hosted Datum API or login.
 Private config/state are inside the project root and excluded from Git/artifacts.
 Creation and successful builds sync project/tasks; unavailable sync warns and keeps
-pending changes. Assets/releases are queued until advertised routes exist. Custom
+pending changes. Parallax supports verified, scoped asset uploads and unlisted
+release drafts; unsupported formats remain queued. Custom
 providers receive a reference contract and adapter hook. See docs/developer/pm-integration.md.
+
+Datum: Update Current Project adds/upgrades the framework in a trusted workspace,
+reusing saved connection data and verifying PM identity before reconciliation.
+Legacy Add/Upgrade command IDs remain aliases. Project application/runtime and
+version inventory remain owned by that project; installation never replaces them.

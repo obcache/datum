@@ -69,7 +69,7 @@
       "provider": "parallax",
       "configPath": ".parallax/config.json",
       "buildFailurePolicy": "warn",
-      "assets": "queued-pending-contract"
+      "assets": "verified-uploads-unlisted-releases"
     }
   },
   "foundationPath": "docs/PROJECT_FOUNDATION.md",
@@ -82,6 +82,7 @@
       "PROJECT_FUNCTIONALITY.md",
       "README.md",
       "THIRD_PARTY_NOTICES.md",
+      "docs/PROJECT_FOUNDATION.md",
       "docs/dev-ledger.md",
       "docs/developer/build.md",
       "docs/developer/deployment.md",
@@ -93,27 +94,28 @@
       "docs/developer/testing.md",
       "docs/developer/versioning.md",
       "docs/developer/workflow.md",
+      "docs/integration-client/API.md",
       "docs/integration-client/README.md",
       "docs/integration-client/scaffold/AGENTS.portal-snippet.md",
       "docs/manual-qa.md",
       "docs/planning/To-do.md",
-      "docs/PROJECT_FOUNDATION.md",
       "docs/user/UserGuide.md"
     ],
     "tools": [
       "tools/build-assets.cjs",
       "tools/check-artifact.cjs",
+      "tools/integrations/API.md",
       "tools/integrations/CLIENT.md",
       "tools/integrations/openapi.json",
       "tools/integrations/parallax-sync.mjs",
       "tools/integrations/pm-sync.mjs",
       "tools/package.cjs",
+      "tools/project-mgmt/README.md",
       "tools/project-mgmt/commit-release.js",
       "tools/project-mgmt/datum-version.js",
       "tools/project-mgmt/foundation.json",
       "tools/project-mgmt/handoff.js",
       "tools/project-mgmt/ledger.js",
-      "tools/project-mgmt/README.md",
       "tools/project-mgmt/todo.js",
       "tools/project-mgmt/version-bump.js",
       "tools/project-mgmt/version-show.js",
@@ -160,6 +162,7 @@
       "tests/artifact.test.cjs",
       "tests/builder.test.cjs",
       "tests/builderPanel.test.cjs",
+      "tests/currentProject.test.cjs",
       "tests/datum.test.cjs",
       "tests/easyMode.test.cjs",
       "tests/git.test.cjs",
@@ -167,6 +170,8 @@
       "tests/inno.test.cjs",
       "tests/input.test.cjs",
       "tests/integrations.test.cjs",
+      "tests/pm-delivery.test.cjs",
+      "tests/pm-recovery.test.cjs",
       "tests/pm.test.cjs",
       "tests/scaffold.test.cjs",
       "tests/workspace.test.cjs"
@@ -182,11 +187,14 @@
       "resources/docs/PROJECT_GRAVITY_AND_AMBITION.md",
       "resources/inno/build-inno.cjs",
       "resources/inno/prepare-inno-assets.cjs",
+      "resources/pm/API.md",
       "resources/pm/CLIENT.md",
       "resources/pm/openapi.json",
       "resources/pm/parallax-sync.mjs",
       "resources/pm/pm-collect.mjs",
+      "resources/pm/pm-connection.mjs",
       "resources/pm/pm-custom.mjs",
+      "resources/pm/pm-deliver.mjs",
       "resources/pm/pm-sync.mjs"
     ],
     "configuration": [
@@ -368,8 +376,13 @@
       "config": "Project-local ignored JSON",
       "initialSync": true,
       "afterBuild": "warn-and-retain-pending",
-      "assets": "queued-until-contract",
-      "canonicalResources": "resources/pm/"
+      "assets": "verified-uploads-unlisted-releases",
+      "canonicalResources": "resources/pm/",
+      "currentProjectCommand": "datum.updateCurrentProject",
+      "savedConnectionReuse": true,
+      "identityRecovery": "verified-authorized-mapping-or-selected-match",
+      "modifiedExamples": "preserve-and-continue",
+      "ownershipTextNormalization": "bom-and-line-endings"
     }
   }
 }

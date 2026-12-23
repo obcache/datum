@@ -39,6 +39,156 @@ Rollback Strategy
 
 ## Entries
 
+### [2026-12-23] Nonblocking PM Examples During Update (Status: Complete)
+Author: Codex
+
+Summary
+- User supplies the actual error: Update refuses .parallax/config.example.json
+  as locally edited; this has happened on three projects. The original report
+  about reconciliation was a paraphrase, not the literal error.
+- The client only generates examples at creation/update; sync does not write them.
+  The installer compares raw bytes to historical ownership and blocks the whole
+  upgrade on an example mismatch. No evidence yet establishes who changed the
+  reported files; current neighboring examples have matching ownership records
+  except Datum's manually configured dogfood example, which has no ownership hash.
+- Preserve customized/untracked examples without blocking runtime refresh, tolerate
+  BOM/line-ending conversions, and verify Update/sync/Update retains pending work.
+- The installer now reports preserved example paths without replacing their bytes
+  or recording a new ownership hash. Owned examples refresh when defaults change;
+  unchanged normalized text does not churn on repeat updates. Real code edits
+  still stop before public writes, and Custom adapters remain project-owned.
+- Updated PM template/guide, UserGuide, public README, build/testing docs and manifest.
+  Version inventory and dogfood metadata now identify 0.2.4; no architecture,
+  database or application migration changed. No neighboring project was modified.
+
+Impact
+- Areas/modules: src/projectUpgrade.ts, current-project workflow tests, PM docs.
+- Risk: Low; no portal mutation or queue reset is required for this correction.
+
+Validation
+- [x] Five new regression scenarios failed on the old installer with the same
+  example-file error; the actual-code-edit protection control passed.
+- [x] npm run check; npm test: 103 tests passed. Coverage includes both providers,
+  missing ownership, invalid examples, BOM/CRLF, unchanged owned examples, pending
+  failures, resumable uploads, Custom adapter preservation and repeat UI commands.
+- [x] npm run package; deploy:check; version:show; git diff --check passed.
+  dist/datum-0.2.4.vsix rebuilt: 64 entries, 346317 bytes. Runtime mirrors match;
+  private config paths and both known real credentials are absent from the archive.
+- [x] Extracted-VSIX-only Parallax and Custom generation/Update -> failed sync ->
+  Update passed with byte-identical examples, credentials/IDs, pending records,
+  task manifests and resumable upload state. Second installation wrote zero files.
+- [x] Package hooks retain Datum's existing credential-binding review warning;
+  independent delivery synchronized the new unlisted artifact, seven unsupported
+  originals remain queued. No PM binding reset or queue deletion was attempted.
+- [x] Reviewed package scripts, manifest, foundation, docs and actual runtime paths.
+  Existing foundation is unchanged. Install/reload the new VSIX for this fix.
+
+Rollback Strategy
+- Reinstall the previous VSIX; managed replacements have ignored local backups.
+  Preserved examples and queued uploads remain in place.
+
+### [2026-12-23] Unified Current-Project Update And Recovery (Status: Complete)
+Author: Codex
+
+Summary
+- User reports 404 failures after Upgrade across seeded projects, provides untouched
+  Curationist and requests one state-aware command that reuses saved connection data.
+- Read-only evidence captured under ignored .tmp/curationist-404-evidence/. Curationist
+  currently has a correctly normalized full API URL, working token and accessible
+  project b1000000-0000-4000-8000-000000000001; discovery/project GET return HTTP 200.
+  Its latest retained failure is HTTP 409 on project body, not a reproduced 404.
+- Identified that old --adopt is skipped when state.adopted is already true.
+  Preserve evidence and distinguish connection, identity, access and merge failures.
+
+Impact
+- Areas/modules: current-project command, installer, PM endpoint/identity/merge logic,
+  fixture tests, generated docs and extension commands. Preserve prior upload work.
+- Risk: Medium; explicit project/task reconciliation preserves manual work and IDs.
+
+Validation
+- [x] Preserved ignored before/fixed/live traces. Old copied client: capabilities
+  and project GET 200, project-sync dry-run 409 without expected revision. Fixed
+  copied client: project-sync dry-run 200 with explicit reconciliation revision.
+- [x] All 95 tests and type checks pass: URL normalization parity, read-only
+  inspection, prompt-free saved settings, missing settings, Custom reuse, stale
+  IDs/state hints, ambiguous/inaccessible records, explicit re-adoption, normal
+  conflict protection, idempotent updates and concurrent app/package preservation.
+- [x] Curationist real Update passed with no settings prompts: 46 source tasks,
+  all 25 prior canonical task IDs retained, 49 total portal tasks after new source
+  work was added. Key/project/source IDs, application scripts/version and 36
+  pre-existing app-file edits preserved. Pending state cleared. Repeat Update
+  changed zero public files; normal task sync returned HTTP 200 without revision
+  overrides. Asset inventory staged; its application dist was not rebuilt.
+- [x] Datum 0.2.3 built/packaged; isolated VS Code activation verified the new
+  visible command, hidden legacy aliases and builder opening. Manifest, foundation,
+  scripts and user/developer docs reconciled. Runtime key/URL boundaries retained.
+- [x] Datum dogfood dry run of explicit reconciliation passed (51 tasks). Its
+  earlier credential-binding review remains pending for actual application; normal
+  package hooks report that warning and keep successful builds/artifact delivery.
+- [x] A late live repeat hit a transient project-sync POST timeout. Pending state
+  and identities were retained. Allow 60 seconds for that atomic POST (reads keep
+  15 seconds; explicit overrides remain honored) and a bounded five-minute parent
+  Update process. Retried successfully without duplicate tasks or new credentials.
+
+Follow-ups
+- [ ] Install the new VSIX and run Update on older seeded projects. <!-- pm:todo:d25f6210-006e-4eaf-a784-9956366824ec -->
+
+Rollback Strategy
+- Reinstall the prior VSIX or restore only reviewed Datum-managed file backups;
+  preserve private config and portal records. No destructive portal rollback.
+
+### [2026-12-16] Verified Parallax Asset And Release Delivery (Status: Complete)
+Author: Codex
+
+Summary
+- After release commit 1ca64fb, integrate the deployed Parallax 0.8.1 upload/media/
+  release contract from the nearby source repository (read-only). Preserve private
+  queue state, canonical project/task IDs, content hashes and manual portal edits.
+- Resume verified, bounded chunks; create additive project media and unlisted release drafts.
+  Preserve unsupported formats pending; no public placement/listing or messaging.
+- Add an assets-only retry for delivery independently of the existing project-body
+  conflict. Credential changes require explicit task-binding review before normal
+  task writes so a new integration namespace cannot duplicate historical work.
+- User deferred the naming/duplicate-project observation; no naming, slug or portal
+  matching changes are in this slice.
+- Live testing exposed an undocumented native constraint: artwork is an exclusive
+  cover slot, and the initial icon test replaced its own earlier artwork references.
+  Corrected automatic images to additive reference/screenshot roles and preserve
+  existing roles. Repaired eight test-created deleted references using the same
+  uploaded bytes; preserved the current cover and asked the user about selection.
+  Added regression coverage with a pre-existing primary artwork record.
+- Live rate limiting retained completed IDs/parts. Persist Retry-After across
+  collection and skip unchanged synchronized delivery records to reduce requests.
+
+Impact
+- Areas/modules: PM collector/transport/delivery, generated tooling/docs, API bundle,
+  retry state and artifact checks. No database migration or changes to Parallax source.
+- Risk: Medium; explicitly authorized private binary uploads and metadata writes.
+
+Validation
+- [x] Eight delivery fixture tests cover checksums, chunk/finish/metadata lost
+  responses, stable IDs, limits/scopes/formats, secrets, changed files/symlinks,
+  rate-limit/backoff persistence, manual edits, primary artwork and binary dry runs.
+- [x] Type checks and all 75 tests passed. Isolated None/Parallax/Custom generation
+  and the complete upload client passed from the packaged VSIX.
+- [x] Live uploads and repeated sync verified nine image records and four unlisted
+  release drafts. Thirteen canonical ID pairs remained stable; newest binary
+  round-trip SHA-256/size passed. Existing user-published 0.3.0 release preserved.
+  Seven SVG/ICO originals remain pending as unsupported; no format conversion.
+- [x] Version inventory synchronized at 0.2.2. Rebuilt 63-entry VSIX; public
+  credential scan passed for 127 files and archive. Manifest, foundation, command
+  surface and docs reviewed against actual resources and runtime assumptions.
+- [x] Normal task writes retain a binding-review warning after new credentials;
+  the earlier project-body conflict is also unresolved. Asset-only delivery works
+  independently. No name/slug matching changes or task-duplicate repair attempted.
+
+Follow-ups
+- [ ] Portal aggregate-handoff export and messaging remain separate future work. <!-- pm:todo:19dc93c9-532f-4aac-b452-db3eb9bcea25 -->
+
+Rollback Strategy
+- Reinstall 0.2.1 or disable PM delivery; retain queue/source identities and canonical
+  records. Do not delete portal files/releases as an automatic rollback.
+
 ### [2026-12-16] Public Workflow Story And PM Release Commit (Status: Complete)
 Author: Codex
 
@@ -71,7 +221,8 @@ Validation
   and synchronized patch version. Reviewed README links/audience and manifest paths
   against package commands/foundation; maintainer guidance remains under docs/.
 - [x] Staged/artifact secret exclusion and diff whitespace checks passed.
-- [x] Handoff prepared with the requested local release commit.
+- [x] Requested release commit 1ca64fb completed and subsequently pushed to datum/main
+  when the user asked about the GitHub README. Handoff records the separate upload phase.
 - [x] postbuild/postpackage reported an HTTP 409 on the project body: portal and
   source both changed. Preserved the remote edit and retained private pending state;
   do not silently refresh revisions to overwrite it. Successful output is intact.
@@ -145,7 +296,7 @@ Validation
   example task created during dogfooding; real follow-ups keep their stable IDs.
 
 Follow-ups
-- [ ] Integrate asset/release upload and messaging routes once their contract is supplied. <!-- pm:todo:f4cffad5-c6d4-46e9-a10a-000792394544 -->
+- [ ] Integrate messaging routes; asset/release delivery completed in 0.2.2. <!-- pm:todo:f4cffad5-c6d4-46e9-a10a-000792394544 -->
 - [ ] Verify user-created test project registration with the 0.2.0 installed build. <!-- pm:todo:d0db4699-2e37-4223-afa6-fc20f0d8c3e7 -->
 
 Rollback Strategy

@@ -1,6 +1,6 @@
 {
   "name": "datum",
-  "version": "0.2.1",
+  "version": "0.2.4",
   "private": false,
   "description": "Seed local projects with a Durable Context Framework: graphical foundations, planning, handoffs and versioning.",
   "scripts": {
@@ -31,7 +31,9 @@
     "pm:sync:dry": "node tools/integrations/pm-sync.mjs --dry-run",
     "pm:collect": "node tools/integrations/pm-sync.mjs --collect-only",
     "postbuild": "node tools/integrations/pm-sync.mjs --after-build",
-    "postpackage": "node tools/integrations/pm-sync.mjs --after-build"
+    "postpackage": "node tools/integrations/pm-sync.mjs --after-build",
+    "pm:upload": "node tools/integrations/pm-sync.mjs --assets-only",
+    "pm:inspect": "node tools/integrations/pm-sync.mjs --inspect"
   },
   "displayName": "Datum",
   "publisher": "local-tools",
@@ -51,7 +53,8 @@
     "onCommand:datum.createProject",
     "onCommand:datum.finishPublishing",
     "onCommand:datum.addToCurrentProject",
-    "onCommand:datum.upgradeCurrentProject"
+    "onCommand:datum.upgradeCurrentProject",
+    "onCommand:datum.updateCurrentProject"
   ],
   "extensionKind": [
     "workspace"
@@ -75,13 +78,8 @@
         "category": "Datum"
       },
       {
-        "command": "datum.addToCurrentProject",
-        "title": "Add to Current Project",
-        "category": "Datum"
-      },
-      {
-        "command": "datum.upgradeCurrentProject",
-        "title": "Upgrade Current Project",
+        "command": "datum.updateCurrentProject",
+        "title": "Update Current Project",
         "category": "Datum"
       }
     ],

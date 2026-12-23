@@ -120,19 +120,27 @@ your coding agent implements the application you describe.
   The project ID and credentials stay in ignored project-local configuration.
 - **Custom PM:** supply an API contract document. Datum includes it in the project
   with an adapter hook for your agent to implement against that system.
-- **Existing projects:** **Datum: Add to Current Project** installs the workflow;
-  **Datum: Upgrade Current Project** refreshes managed integration tooling while
-  preserving application commands, credentials and stable identities.
+- **Existing projects:** **Datum: Update Current Project** detects whether to add or refresh the
+  framework. It reuses saved endpoints and keys, finds an existing authorized
+  Parallax project, and preserves application commands and stable identities.
+  Customized configuration examples stay in place, and pending uploads survive
+  the tooling update.
 - **Windows delivery:** projects choosing Inno Setup receive versioned
   `projectName-version-win64.exe` defaults with per-user installation and dark styling.
 
 ## From completed work to deliverable assets
 
-Datum already inventories project artwork, smoke-test screenshots and release
-binaries by content hash and version. Asset and release uploads are the next
-integration step; this build retains them in a local pending queue.
+With Parallax enabled and the required project permissions, successful builds
+and packages upload supported artwork, smoke-test screenshots and release binaries.
+Files are verified by content hash, interrupted uploads resume, and repeat builds
+reuse the same records. Artwork becomes additive project references; binaries become versioned,
+unlisted release drafts. Public listing remains a separate action.
 
-Connecting those deliverables will let the same project record carry both the
+PNG/JPEG/WebP images and EXE/VSIX/ZIP/7z/RAR/ISO packages are supported by the current
+portal contract. Unsupported originals, including SVG/ICO, remain in the local
+pending queue. Failed uploads retain their state for retry.
+
+Those deliverables let the same project record carry both the
 work's context and its results: what changed, what was validated, what it looks
 like, and which build is ready to try. Messaging and portal-generated aggregate
 handoffs will extend the loop further as those workflows are connected.

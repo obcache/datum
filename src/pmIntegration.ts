@@ -32,8 +32,17 @@ export function pmErrors(pm: PMIntegration): string[] {
   return errors;
 }
 export function parallaxApiURL(value: string): string {
-  const url = new URL(value);
-  if (!url.pathname.endsWith('/api/index.php') && !url.search) url.pathname = url.pathname.replace(/\/?$/, '/') + 'api/index.php';
+  const url = new URL(value.trim());
+  let pathname = url.pathname.replace(/\/+$/, '').replace(/(?:\/api\/index\.php){2,}$/i, '/api/index.php');
+  if (/\/api\/index\.php$/i.test(pathname)) pathname = pathname.replace(/\/api\/index\.php$/i, '/api/index.php');
+  else if (/\/api$/i.test(pathname)) pathname = pathname.replace(/\/api$/i, '/api/index.php');
+  else {
+    if (/\.(?:php|html?|json|aspx?)$/i.test(pathname)) throw new Error('Use the portal base URL or its full /api/index.php API URL.');
+    pathname += '/api/index.php';
+  }
+  url.pathname = pathname;
+  const errors = pmErrors({ provider: 'parallax', apiUrl: url.toString() });
+  if (errors.length) throw new Error(errors.join(' '));
   url.searchParams.set('route', 'api-v1');
   return url.toString();
 }
@@ -42,5 +51,6 @@ export function validatePMCredentials(pm: PMIntegration, apiKey?: string): void 
   const errors = pmErrors(pm);
   if (errors.length) throw new Error(errors.join(' '));
   if (typeof apiKey !== 'string' || !apiKey || apiKey.length > 4096 || /[\x00-\x20\x7f]/.test(apiKey)) throw new Error('Enter a valid PM API key without whitespace.');
+  if (pm.apiUrl.includes(apiKey)) throw new Error('Keep credentials out of the PM API URL.');
   if (pm.contract?.content.includes(apiKey)) throw new Error('The PM API key appears in the contract document. Remove credentials before creating the project.');
 }

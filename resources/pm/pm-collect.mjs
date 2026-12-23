@@ -84,7 +84,7 @@ export async function collectTasks(root, directory, { annotate = true } = {}) {
   return manifest;
 }
 
-export async function collectAssets(root, directory, version) {
+export async function collectAssets(root, directory, version, commit) {
   const old = await readJSON(path.join(directory, 'asset-queue.json'), { schemaVersion: 1, assets: [] });
   const assets = new Map((old.assets || []).map(asset => [asset.path, { ...asset, missing: true }]));
   let scanned = 0;
@@ -111,11 +111,17 @@ export async function collectAssets(root, directory, version) {
       try { for await (const chunk of handle.createReadStream({ autoClose: false })) digest.update(chunk); } finally { await handle.close(); }
       const binaryBase = path.basename(file).replace(/\.(tar\.gz|exe|msi|vsix|zip|dmg|pkg|appimage|deb|rpm|tar|gz|7z)$/i, '').replace(/[-_](win64|x64|arm64)$/i, '');
       const artifactVersion = release ? binaryBase.match(/(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/)?.[1] || version : version;
-      assets.set(file, { path: file, kind: release ? 'release' : /screenshot|playwright|test-results/i.test(file) ? 'screenshot' : 'artwork', sha256: digest.digest('hex'), bytes: stat.size, version: artifactVersion, status: 'pending', reason: 'Awaiting an advertised asset/release upload contract.' });
+      const hash = digest.digest('hex');
+      const previous = assets.get(file);
+      const unchanged = previous?.sha256 === hash && previous?.version === artifactVersion;
+      assets.set(file, { ...previous, path: file, kind: release ? 'release' : /screenshot|playwright|test-results/i.test(file) ? 'screenshot' : 'artwork',
+        sha256: hash, bytes: stat.size, version: artifactVersion, missing: false, status: unchanged ? previous.status : 'pending',
+        sourceCommit: previous?.sha256 === hash ? previous.sourceCommit || commit : commit,
+        ...(!unchanged ? { reason: 'New or changed content awaits delivery.' } : {}) });
     }
   }
   for (const relative of roots) await walk(relative);
-  const queue = { schemaVersion: 1, assets: [...assets.values()] };
+  const queue = { schemaVersion: 1, ...(old.retryAfter ? { retryAfter: old.retryAfter } : {}), assets: [...assets.values()] };
   await writeJSON(path.join(directory, 'asset-queue.json'), queue, true);
   return queue;
 }
@@ -132,6 +138,7 @@ export async function collectProject(root, directory, options = {}) {
   ];
   const description = typeof pkg.description === 'string' ? pkg.description : '';
   const body = [description, ...sections.filter(([, value]) => value).map(([title, value]) => `## ${title}\n\n${value}`)].join('\n\n').slice(0, 49000);
-  const assets = await collectAssets(root, directory, pkg.version || '0.0.0');
-  return { manifest: { ...tasks, project: { ...tasks.project, fields: { ...tasks.project?.fields, name: (pkg.displayName || pkg.name || path.basename(root)).slice(0, 200), body } } }, assets, commit: gitText(root, ['rev-parse', 'HEAD']) || undefined };
+  const commit = gitText(root, ['rev-parse', 'HEAD']) || undefined;
+  const assets = await collectAssets(root, directory, pkg.version || '0.0.0', commit);
+  return { manifest: { ...tasks, project: { ...tasks.project, fields: { ...tasks.project?.fields, name: (pkg.displayName || pkg.name || path.basename(root)).slice(0, 200), body } } }, assets, commit };
 }

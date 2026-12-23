@@ -58,6 +58,6 @@
     "provider": "parallax",
     "configPath": ".parallax/config.json",
     "buildFailurePolicy": "warn",
-    "assets": "queued-pending-contract"
+    "assets": "verified-uploads-unlisted-releases"
   }
 }

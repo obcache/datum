@@ -1,3 +1,8 @@
+> Datum delivery update: the wrapper also supports verified project artwork and
+> unlisted release uploads. Read [API.md](API.md) and the generated PM guide for
+> scopes, formats, resumable chunks and private credentials. The transport reference
+> below describes the standalone project/task client; use pm-sync.mjs for Datum.
+
 # Project/task integration client
 
 `parallax-sync.mjs` is a small Node.js 24 client for the versioned Parallax API.
@@ -101,5 +106,5 @@ Use a disposable project and a dedicated integration with `projects.read`,
 6. Revoke the test token; confirm the CLI refuses further writes and existing
    project/task records remain.
 
-The [API guide](../integration-api.md) describes the HTTP contract,
+The [API guide](API.md) describes the HTTP contract,
 authorization, retries, dry-run behavior and supported first-slice operations.

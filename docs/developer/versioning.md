@@ -30,3 +30,11 @@ and updates during installation/upgrade; historical scaffold provenance stays fi
 PM release queue entries record the binary filename version when available, otherwise
 the current package version. Inno defaults to projectName-major.minor.patch-win64.exe;
 its compiler helper reads package.json and synchronizes setup.iss before compilation.
+
+The requested README/PM checkpoint is 0.2.1 (commit 1ca64fb, pushed to main).
+The subsequent upload-enabled build is 0.2.2. Private upload/asset/media/release
+identities are independent of application versions and survive rebuilds/retries.
+
+The unified Update/recovery release is 0.2.3. Refresh installed managed tooling once
+with Datum: Update Current Project; original project/package versions and seed
+provenance remain independent. Older Add/Upgrade keybindings forward to Update.

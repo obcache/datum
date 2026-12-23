@@ -7,6 +7,8 @@ const required = [pkg.main, pkg.icon, 'dist/webview.js', 'dist/scaffold.js',
   'dist/assets/inno/prepare-inno-assets.cjs', 'dist/assets/brand/idle.svg',
   'dist/assets/brand/active.svg', 'dist/assets/brand/warning.svg',
   'dist/assets/pm/pm-sync.mjs', 'dist/assets/pm/pm-collect.mjs',
+  'dist/assets/pm/pm-connection.mjs',
+  'dist/assets/pm/pm-deliver.mjs', 'dist/assets/pm/API.md',
   'dist/assets/pm/parallax-sync.mjs', 'dist/assets/pm/openapi.json',
   ...['PROJECT_GRAVITY_AND_AMBITION', 'DEVOPS_WORKFLOW', 'ENGINEERING_GEOMETRY', 'FOUNDATION_WIZARD_DESIGN'].map(name => `dist/assets/docs/${name}.md`)];
 for (const file of required) {

@@ -268,7 +268,7 @@
     {
       "externalId": "todo:f4cffad5-c6d4-46e9-a10a-000792394544",
       "fields": {
-        "title": "Integrate asset/release upload and messaging routes once their contract is supplied.",
+        "title": "Integrate messaging routes; asset/release delivery completed in 0.2.2.",
         "body": "Source: docs/dev-ledger.md\nContext: [2026-12-14] Optional PM Integration And Current-Project Lifecycle (Status: Complete)",
         "status": "todo"
       }
@@ -286,7 +286,7 @@
       "fields": {
         "title": "Publish a user-facing Datum workflow story, commit the current release, then",
         "body": "Source: docs/planning/To-do.md\nContext: Current Objective\nimplement Parallax asset/release delivery against the updated API contract.",
-        "status": "in-progress"
+        "status": "done"
       }
     },
     {
@@ -310,7 +310,7 @@
       "fields": {
         "title": "Integrate asset/release uploads with private retry state and contract tests.",
         "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
-        "status": "todo"
+        "status": "done"
       }
     },
     {
@@ -318,7 +318,7 @@
       "fields": {
         "title": "Verify live upload idempotency after asset/release permissions are configured.",
         "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
-        "status": "todo"
+        "status": "done"
       }
     },
     {
@@ -326,7 +326,7 @@
       "fields": {
         "title": "Reconcile documentation, packaged artifacts and handoff for the upload slice.",
         "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
-        "status": "todo"
+        "status": "done"
       }
     },
     {
@@ -335,6 +335,110 @@
         "title": "Implement verified asset/release delivery after the README release commit.",
         "body": "Source: docs/dev-ledger.md\nContext: [2026-12-16] Public Workflow Story And PM Release Commit (Status: Complete)",
         "status": "todo"
+      }
+    },
+    {
+      "externalId": "todo:19dc93c9-532f-4aac-b452-db3eb9bcea25",
+      "fields": {
+        "title": "Portal aggregate-handoff export and messaging remain separate future work.",
+        "body": "Source: docs/dev-ledger.md\nContext: [2026-12-16] Verified Parallax Asset And Release Delivery (Status: Complete)",
+        "status": "todo"
+      }
+    },
+    {
+      "externalId": "todo:f47b83e8-886c-4079-b741-a6113e52ce0b",
+      "fields": {
+        "title": "Review Datum project/task bindings after the new integration namespace and",
+        "body": "Source: docs/planning/To-do.md\nContext: Backlog\nresolve the retained project-brief conflict when the user is ready.",
+        "status": "todo"
+      }
+    },
+    {
+      "externalId": "todo:64a9e51a-b7b4-424c-893c-8eb40c1148a1",
+      "fields": {
+        "title": "Fix existing-project PM recovery and deliver one state-aware Update command.",
+        "body": "Source: docs/planning/To-do.md\nContext: Current Objective",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:5e442a50-6b60-4d08-bb01-b2a5af6ca662",
+      "fields": {
+        "title": "Capture Curationist evidence and trace the actual failure without altering it.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:69954cd1-9521-4858-ab84-f37d040c81f8",
+      "fields": {
+        "title": "Implement connection/identity recovery and explicit conflict-safe reconciliation.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:12fe84dd-d16a-4b17-afbe-7965760b1192",
+      "fields": {
+        "title": "Merge Add/Upgrade with saved settings reuse and compatibility aliases.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:50891082-e8da-4214-adfe-0ee0ba5181ed",
+      "fields": {
+        "title": "Validate fixtures, copied Curationist state, live recovery and packaged extension.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:f130bc15-8f96-470e-8eda-afa7fe9ae577",
+      "fields": {
+        "title": "Update user/developer docs, manifest, ledger and handoff.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:d25f6210-006e-4eaf-a784-9956366824ec",
+      "fields": {
+        "title": "Install the new VSIX and run Update on older seeded projects.",
+        "body": "Source: docs/dev-ledger.md\nContext: [2026-12-23] Unified Current-Project Update And Recovery (Status: Complete)",
+        "status": "todo"
+      }
+    },
+    {
+      "externalId": "todo:8fc8a717-839a-48bd-90e2-970f0161eb39",
+      "fields": {
+        "title": "Make Update repeatable when existing PM config examples differ from ownership hashes.",
+        "body": "Source: docs/planning/To-do.md\nContext: Current Objective",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:f84da099-8ca6-4c66-837a-a5166656b7b6",
+      "fields": {
+        "title": "Reproduce example-file blocking with pending sync and Windows formatting changes.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:e8959b0e-c95f-4d95-854d-ad9a6bceea71",
+      "fields": {
+        "title": "Preserve custom examples, tolerate text encoding changes and keep code-edit protection.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
+      }
+    },
+    {
+      "externalId": "todo:f58b6fb6-2816-40c8-bf11-caff21ab2d44",
+      "fields": {
+        "title": "Validate repeat Update/sync flows and package a corrected VSIX with durable context.",
+        "body": "Source: docs/planning/To-do.md\nContext: Next Actions",
+        "status": "done"
       }
     }
   ]

@@ -77,3 +77,11 @@ warnings; keep local build results and portal-only work intact. Preserve task ID
 markers through edits and completion. API credentials live only in ignored local
 config; never include them in source, docs, artifacts, payloads or logs.
 <!-- datum:pm:end -->
+
+## Existing Projects
+
+Use Datum: Update Current Project to add or upgrade the framework automatically.
+Keep saved API endpoints/keys and stable source IDs. Read-only connection preflight
+distinguishes routing from canonical project access and synchronization conflicts.
+Explicit reconciliation refreshes only managed context while preserving freeform
+portal text/name; normal build hooks do not refresh revisions to force conflicts.

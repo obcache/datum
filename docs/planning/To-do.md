@@ -2,17 +2,31 @@
 
 ## Current Objective
 
-- [~] Publish a user-facing Datum workflow story, commit the current release, then <!-- pm:todo:0009cf10-9cf3-4cb3-80fd-bd61deabb3f6 -->
+- [x] Make Update repeatable when existing PM config examples differ from ownership hashes. <!-- pm:todo:8fc8a717-839a-48bd-90e2-970f0161eb39 -->
+
+- [x] Fix existing-project PM recovery and deliver one state-aware Update command. <!-- pm:todo:64a9e51a-b7b4-424c-893c-8eb40c1148a1 -->
+
+- [x] Publish a user-facing Datum workflow story, commit the current release, then <!-- pm:todo:0009cf10-9cf3-4cb3-80fd-bd61deabb3f6 -->
   implement Parallax asset/release delivery against the updated API contract.
 
 ## Next Actions
 
+- [x] Reproduce example-file blocking with pending sync and Windows formatting changes. <!-- pm:todo:f84da099-8ca6-4c66-837a-a5166656b7b6 -->
+- [x] Preserve custom examples, tolerate text encoding changes and keep code-edit protection. <!-- pm:todo:e8959b0e-c95f-4d95-854d-ad9a6bceea71 -->
+- [x] Validate repeat Update/sync flows and package a corrected VSIX with durable context. <!-- pm:todo:f58b6fb6-2816-40c8-bf11-caff21ab2d44 -->
+
+- [x] Capture Curationist evidence and trace the actual failure without altering it. <!-- pm:todo:5e442a50-6b60-4d08-bb01-b2a5af6ca662 -->
+- [x] Implement connection/identity recovery and explicit conflict-safe reconciliation. <!-- pm:todo:69954cd1-9521-4858-ab84-f37d040c81f8 -->
+- [x] Merge Add/Upgrade with saved settings reuse and compatibility aliases. <!-- pm:todo:12fe84dd-d16a-4b17-afbe-7965760b1192 -->
+- [x] Validate fixtures, copied Curationist state, live recovery and packaged extension. <!-- pm:todo:50891082-e8da-4214-adfe-0ee0ba5181ed -->
+- [x] Update user/developer docs, manifest, ledger and handoff. <!-- pm:todo:f130bc15-8f96-470e-8eda-afa7fe9ae577 -->
+
 - [x] Rewrite README around DCF, portable agent handoffs and the nearly closed <!-- pm:todo:605a6843-f040-436d-9e89-2d7a6f81edc9 -->
   DevOps loop; distinguish current sync from planned portal handoff export.
 - [x] Validate and commit the current PM feature and README with a patch bump. <!-- pm:todo:9325ec85-3d5d-47ce-9060-298c451a0c5f -->
-- [ ] Integrate asset/release uploads with private retry state and contract tests. <!-- pm:todo:c8baa700-9460-4d27-8fbc-9b1922b30fa3 -->
-- [ ] Verify live upload idempotency after asset/release permissions are configured. <!-- pm:todo:aafc94f2-d8cf-42d4-a9ff-1fda0e6b7efb -->
-- [ ] Reconcile documentation, packaged artifacts and handoff for the upload slice. <!-- pm:todo:ed6e267a-e269-4a38-9336-997132259eae -->
+- [x] Integrate asset/release uploads with private retry state and contract tests. <!-- pm:todo:c8baa700-9460-4d27-8fbc-9b1922b30fa3 -->
+- [x] Verify live upload idempotency after asset/release permissions are configured. <!-- pm:todo:aafc94f2-d8cf-42d4-a9ff-1fda0e6b7efb -->
+- [x] Reconcile documentation, packaged artifacts and handoff for the upload slice. <!-- pm:todo:ed6e267a-e269-4a38-9336-997132259eae -->
 
 ## Completed PM Integration
 
@@ -46,6 +60,9 @@
 - [x] Record results and generate a durable handoff. <!-- pm:todo:75a23597-e97f-4808-abb9-ce0e9696b0c4 -->
 
 ## Backlog
+
+- [ ] Review Datum project/task bindings after the new integration namespace and <!-- pm:todo:f47b83e8-886c-4079-b741-a6113e52ce0b -->
+  resolve the retained project-brief conflict when the user is ready.
 
 - [ ] Choose a public distribution license and Marketplace publisher before publishing. <!-- pm:todo:67fca266-192a-4f3a-ae13-625c1442f6ca -->
 - [ ] Exercise authenticated GitHub creation/recovery and macOS/Linux installation <!-- pm:todo:77e6af6c-b616-4d5f-b0cf-93dfacedf67e -->

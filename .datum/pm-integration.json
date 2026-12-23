@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "provider": "parallax",
   "configPath": ".parallax/config.json",
-  "generatorVersion": "0.2.0",
+  "generatorVersion": "0.2.4",
   "files": {
     "tools/integrations/pm-sync.mjs": "3c53d8eb24fc89159dd864005a9aa756a6e45ddd0c3dd422cf8c979d0da51cfd"
   },

@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax Integration API",
     "version": "1",
-    "description": "Delegated scopes plus explicit project bounds and current account permissions. API contract version is independent of the app release. First slice: projects/tasks/parents/atomic source sync. Never send credentials in query arguments. Ignore unknown response properties."
+    "description": "Delegated API v1 for project/task synchronization, selected-project assets/releases/public copy/publication, permitted calendar/meeting metadata and native human messaging. Scopes/project bounds intersect current account policy on every request and replay. Contract version is independent of application release. HTTPS except loopback; Bearer header only. No Studio media, meeting-audio binary, outbound email, Discord or tray implementation is exposed."
   },
   "servers": [
     {
@@ -21,7 +21,7 @@
       "get": {
         "operationId": "readIntegrationResource",
         "summary": "Read capabilities or authorized canonical records",
-        "description": "resource selects the response. project/task accept id or registered externalId; tasks requires projectId; task-parents requires taskId. Lists use limit/cursor and items/nextCursor. Cookies never authenticate this route.",
+        "description": "resource selects a read contract in x-resource-contracts. JSON reads return SuccessEnvelope; asset-content returns authenticated full-file bytes without public credentials. Lists use items/nextCursor; retain the same resource, parent and filters. Conversations/messages/people page by stable (created_at,id), others by canonical ID. Occurrence reads materialize a bounded window but never deliver jobs. Cookies never authenticate.",
         "parameters": [
           {
             "name": "route",
@@ -44,7 +44,26 @@
                 "project",
                 "tasks",
                 "task",
-                "task-parents"
+                "task-parents",
+                "assets",
+                "asset",
+                "asset-content",
+                "project-media",
+                "releases",
+                "release",
+                "public-copy",
+                "publication",
+                "uploads",
+                "calendar-events",
+                "calendar-event",
+                "calendar-occurrences",
+                "calendar-occurrence",
+                "calendar-options",
+                "meetings",
+                "conversations",
+                "conversation",
+                "messages",
+                "messaging-people"
               ]
             }
           },
@@ -91,14 +110,66 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "maxLength": 160
+              "maxLength": 512
             },
-            "description": "Opaque nextCursor returned by this API."
+            "description": "Opaque nextCursor returned by this API; retain the same resource/parent/filters. conversations, messages and messaging-people accept at most 512 characters. Other paginated resources accept at most 160 characters."
+          },
+          {
+            "name": "conversationId",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "description": "Required for messages."
+          },
+          {
+            "name": "eventId",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "description": "Required for calendar-occurrences and meetings."
+          },
+          {
+            "name": "occurrenceId",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "description": "Optional meetings occurrence within selected event."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Required for calendar-occurrences: inclusive first date."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Required for calendar-occurrences: exclusive final date; window at most 366 days."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "Occurrence query IANA timezone; defaults to event timezone."
           }
         ],
         "responses": {
           "200": {
-            "description": "Authorized read, committed command, replay or validated dry run.",
+            "description": "SuccessEnvelope for JSON reads or authenticated project bytes for asset-content. Binary downloads are full-file attachments; ranges and HEAD are not advertised.",
             "headers": {
               "X-Request-Id": {
                 "schema": {
@@ -122,12 +193,42 @@
                   "type": "integer"
                 },
                 "description": "UTC Unix timestamp of the token minute-window reset."
+              },
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Attachment filename for asset-content."
               }
             },
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessEnvelope"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -179,6 +280,16 @@
               }
             }
           },
+          "405": {
+            "description": "Unsupported HTTP method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Revision/source conflict, cycle, identity mismatch or reused key with another body; no partial batch commits.",
             "content": {
@@ -190,7 +301,7 @@
             }
           },
           "410": {
-            "description": "Mapped target was deleted; no automatic resurrection.",
+            "description": "Mapped target deleted, completed file deleted, or upload expired/cancelled. No source identity resurrection.",
             "content": {
               "application/json": {
                 "schema": {
@@ -200,7 +311,7 @@
             }
           },
           "413": {
-            "description": "Request exceeds 1 MiB or operation bounds.",
+            "description": "JSON exceeds 1 MiB, chunk differs from negotiated length, or complete-file/operation bounds exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -210,7 +321,17 @@
             }
           },
           "415": {
-            "description": "POST requires application/json.",
+            "description": "JSON commands require application/json; raw upload-chunks requires application/octet-stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Chunk/full-file checksum or staged-content verification failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -280,12 +401,354 @@
               }
             }
           }
+        },
+        "x-resource-contracts": {
+          "capabilities": {
+            "response": {
+              "$ref": "#/components/schemas/Capabilities"
+            },
+            "description": "Valid credential/current account required; no operation scope."
+          },
+          "projects": {
+            "scopes": [
+              "projects.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/ProjectPage"
+            },
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "project": {
+            "scopes": [
+              "projects.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/ProjectRecord"
+            },
+            "selector": "id or registered externalId"
+          },
+          "tasks": {
+            "scopes": [
+              "tasks.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/TaskPage"
+            },
+            "requiredQuery": [
+              "projectId"
+            ],
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "task": {
+            "scopes": [
+              "tasks.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/TaskRecord"
+            },
+            "selector": "id or registered externalId"
+          },
+          "task-parents": {
+            "scopes": [
+              "tasks.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/TaskParentsResult"
+            },
+            "requiredQuery": [
+              "taskId"
+            ]
+          },
+          "assets": {
+            "scopes": [
+              "assets.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/AssetPage"
+            },
+            "requiredQuery": [
+              "projectId"
+            ],
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "asset": {
+            "scopes": [
+              "assets.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/AssetRecord"
+            },
+            "requiredQuery": [
+              "projectId",
+              "id"
+            ]
+          },
+          "asset-content": {
+            "scopes": [
+              "assets.read"
+            ],
+            "requiredQuery": [
+              "projectId",
+              "id"
+            ],
+            "responseMediaTypes": [
+              "application/octet-stream",
+              "image/png",
+              "image/jpeg",
+              "image/webp"
+            ],
+            "description": "Current selected-project association and native read policy."
+          },
+          "project-media": {
+            "scopes": [
+              "assets.read"
+            ],
+            "response": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectMediaPage"
+                },
+                {
+                  "$ref": "#/components/schemas/ProjectMediaRecord"
+                }
+              ]
+            },
+            "selector": "projectId for list; id or registered externalId for one record",
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "releases": {
+            "scopes": [
+              "releases.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/ReleasePage"
+            },
+            "requiredQuery": [
+              "projectId"
+            ],
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "release": {
+            "scopes": [
+              "releases.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/ReleaseRecord"
+            },
+            "selector": "id or registered externalId"
+          },
+          "public-copy": {
+            "scopes": [
+              "public-copy.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/PublicCopyRecord"
+            },
+            "requiredQuery": [
+              "projectId"
+            ]
+          },
+          "publication": {
+            "scopes": [
+              "publication.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/PublicationRecord"
+            },
+            "requiredQuery": [
+              "projectId"
+            ]
+          },
+          "uploads": {
+            "scopes": [
+              "assets.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/UploadResult"
+            },
+            "selector": "id or registered externalId owned by this integration"
+          },
+          "calendar-options": {
+            "scopes": [
+              "calendar.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/CalendarOptions"
+            }
+          },
+          "calendar-events": {
+            "scopes": [
+              "calendar.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/CalendarEventPage"
+            },
+            "optionalQuery": [
+              "projectId",
+              "limit",
+              "cursor"
+            ],
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "calendar-event": {
+            "scopes": [
+              "calendar.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/CalendarEventDetail"
+            },
+            "selector": "id or registered externalId"
+          },
+          "calendar-occurrences": {
+            "scopes": [
+              "calendar.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/CalendarOccurrencePage"
+            },
+            "requiredQuery": [
+              "eventId",
+              "from",
+              "to"
+            ],
+            "optionalQuery": [
+              "timezone",
+              "limit",
+              "cursor"
+            ],
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 160
+              }
+            }
+          },
+          "calendar-occurrence": {
+            "scopes": [
+              "calendar.read"
+            ],
+            "response": {
+              "type": "object",
+              "properties": {
+                "occurrence": {
+                  "$ref": "#/components/schemas/CalendarOccurrence"
+                }
+              },
+              "required": [
+                "occurrence"
+              ],
+              "additionalProperties": true
+            },
+            "requiredQuery": [
+              "id"
+            ]
+          },
+          "meetings": {
+            "scopes": [
+              "meetings.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/MeetingResult"
+            },
+            "requiredQuery": [
+              "eventId"
+            ],
+            "optionalQuery": [
+              "occurrenceId"
+            ]
+          },
+          "conversations": {
+            "scopes": [
+              "messaging.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/ConversationPage"
+            },
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 512
+              }
+            }
+          },
+          "conversation": {
+            "scopes": [
+              "messaging.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/ConversationRecord"
+            },
+            "requiredQuery": [
+              "id"
+            ]
+          },
+          "messages": {
+            "scopes": [
+              "messaging.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/MessagePage"
+            },
+            "requiredQuery": [
+              "conversationId"
+            ],
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 512
+              }
+            }
+          },
+          "messaging-people": {
+            "scopes": [
+              "messaging.read"
+            ],
+            "response": {
+              "$ref": "#/components/schemas/MessagingPeoplePage"
+            },
+            "queryConstraints": {
+              "cursor": {
+                "type": "string",
+                "maxLength": 512
+              }
+            }
+          }
         }
       },
       "post": {
         "operationId": "mutateIntegrationResource",
         "summary": "Commit an explicit command or atomic source synchronization",
-        "description": "resource selects the body schema. Idempotency-Key is required. Same integration/key/canonical request replays the committed result after reauthorization; another body conflicts. project-sync supports rollback dryRun/three-way baselines. Omitted tasks/fields/parents are preserved. No inferred deletion/publication. Body limit1MiB.",
+        "description": "resource selects a body contract in x-resource-contracts. Idempotency-Key required for all commands/chunks. Same integration/key/canonical request replays only after current scope/record authorization; another request conflicts. New JSON domain commands and project-sync support rollback dryRun. Binary uploads reject dryRun and verify chunks/full checksums; they never publish. JSON limit 1 MiB; raw chunks use negotiated bound at most 4 MiB. Omitted records/fields never imply deletion/publication.",
         "parameters": [
           {
             "name": "route",
@@ -306,7 +769,23 @@
                 "projects",
                 "tasks",
                 "task-parents",
-                "project-sync"
+                "project-sync",
+                "uploads",
+                "upload-chunks",
+                "project-media",
+                "releases",
+                "release-listing",
+                "public-copy",
+                "publication",
+                "calendar-events",
+                "calendar-occurrences",
+                "calendar-participants",
+                "calendar-reminders",
+                "meetings",
+                "conversations",
+                "messages",
+                "conversation-members",
+                "conversation-read"
               ]
             }
           },
@@ -320,6 +799,32 @@
               "maxLength": 128,
               "pattern": "^[A-Za-z0-9._:/-]+$"
             }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "description": "Required only for raw upload-chunks: canonical upload ID."
+          },
+          {
+            "name": "index",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4095
+            },
+            "description": "Required only for raw upload-chunks: zero-based negotiated index."
+          },
+          {
+            "name": "X-Chunk-SHA256",
+            "in": "header",
+            "schema": {
+              "$ref": "#/components/schemas/Sha256"
+            },
+            "description": "Required for upload-chunks. SHA-256 of exact raw bytes; mismatch fails 422."
           }
         ],
         "requestBody": {
@@ -374,6 +879,13 @@
                     }
                   }
                 }
+              }
+            },
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "upload-chunks only. Exact length is chunkBytes, except final remaining bytes. Query id/index and X-Chunk-SHA256/Idempotency-Key headers required. Idempotent request identity includes asserted SHA-256."
               }
             }
           }
@@ -461,6 +973,16 @@
               }
             }
           },
+          "405": {
+            "description": "Unsupported HTTP method.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Revision/source conflict, cycle, identity mismatch or reused key with another body; no partial batch commits.",
             "content": {
@@ -472,7 +994,7 @@
             }
           },
           "410": {
-            "description": "Mapped target was deleted; no automatic resurrection.",
+            "description": "Mapped target deleted, completed file deleted, or upload expired/cancelled. No source identity resurrection.",
             "content": {
               "application/json": {
                 "schema": {
@@ -482,7 +1004,7 @@
             }
           },
           "413": {
-            "description": "Request exceeds 1 MiB or operation bounds.",
+            "description": "JSON exceeds 1 MiB, chunk differs from negotiated length, or complete-file/operation bounds exceeded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -492,7 +1014,17 @@
             }
           },
           "415": {
-            "description": "POST requires application/json.",
+            "description": "JSON commands require application/json; raw upload-chunks requires application/octet-stream.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Chunk/full-file checksum or staged-content verification failed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -560,6 +1092,345 @@
                   "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
+            }
+          }
+        },
+        "x-resource-contracts": {
+          "projects": {
+            "scopes": [
+              "projects.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectCreate"
+                },
+                {
+                  "$ref": "#/components/schemas/ProjectUpdate"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/ProjectCommandResult"
+            },
+            "description": "Create requires projects.create/explicit registration instead of projects.write."
+          },
+          "tasks": {
+            "scopes": [
+              "tasks.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskCreate"
+                },
+                {
+                  "$ref": "#/components/schemas/TaskUpdate"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/TaskCommandResult"
+            }
+          },
+          "task-parents": {
+            "scopes": [
+              "task-links.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TaskParentsCommand"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/TaskCommandResult"
+            }
+          },
+          "project-sync": {
+            "request": {
+              "$ref": "#/components/schemas/SyncRequest"
+            },
+            "response": {
+              "$ref": "#/components/schemas/SyncResult"
+            },
+            "description": "Existing project/task scopes apply per operation; original atomic sync contract retained."
+          },
+          "uploads": {
+            "scopes": [
+              "assets.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/UploadStart"
+                },
+                {
+                  "$ref": "#/components/schemas/UploadCommand"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/UploadResult"
+            },
+            "dryRun": false
+          },
+          "upload-chunks": {
+            "scopes": [
+              "assets.write"
+            ],
+            "requiredQuery": [
+              "id",
+              "index"
+            ],
+            "requiredHeaders": [
+              "Authorization",
+              "Idempotency-Key",
+              "X-Chunk-SHA256"
+            ],
+            "requestMediaType": "application/octet-stream",
+            "response": {
+              "$ref": "#/components/schemas/UploadResult"
+            },
+            "dryRun": false
+          },
+          "project-media": {
+            "scopes": [
+              "assets.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProjectMediaCreate"
+                },
+                {
+                  "$ref": "#/components/schemas/ProjectMediaUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/ProjectMediaDelete"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MediaCommandResult"
+            }
+          },
+          "releases": {
+            "scopes": [
+              "releases.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReleaseCreate"
+                },
+                {
+                  "$ref": "#/components/schemas/ReleaseUpdate"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MediaCommandResult"
+            }
+          },
+          "release-listing": {
+            "scopes": [
+              "publication.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReleaseListingCommand"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MediaCommandResult"
+            }
+          },
+          "public-copy": {
+            "scopes": [
+              "public-copy.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PublicCopyCommand"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MediaCommandResult"
+            }
+          },
+          "publication": {
+            "scopes": [
+              "publication.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PublicationCommand"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MediaCommandResult"
+            }
+          },
+          "calendar-events": {
+            "scopes": [
+              "calendar.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarEventCreate"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarEventUpdate"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/CalendarCommandResult"
+            }
+          },
+          "calendar-occurrences": {
+            "scopes": [
+              "calendar.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarOccurrenceUpdate"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/CalendarCommandResult"
+            }
+          },
+          "calendar-participants": {
+            "scopes": [
+              "calendar.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarParticipantAdd"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarParticipantUpdate"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarParticipantManage"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarParticipantRespond"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/CalendarCommandResult"
+            },
+            "description": "invite requires calendar.invite instead; other actions calendar.write, respond self-only. expectedRevision is event for add, participant for update/remove/invite/respond."
+          },
+          "calendar-reminders": {
+            "scopes": [
+              "calendar.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/CalendarReminderAdd"
+                },
+                {
+                  "$ref": "#/components/schemas/CalendarReminderRemove"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/CalendarCommandResult"
+            }
+          },
+          "meetings": {
+            "scopes": [
+              "meetings.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MeetingNotes"
+                },
+                {
+                  "$ref": "#/components/schemas/MeetingGenerateAgenda"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MeetingResult"
+            }
+          },
+          "conversations": {
+            "scopes": [
+              "messaging.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ConversationCreate"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MessagingCommandResult"
+            }
+          },
+          "messages": {
+            "scopes": [
+              "messaging.write"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MessageSend"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MessagingCommandResult"
+            }
+          },
+          "conversation-members": {
+            "scopes": [
+              "messaging.members"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ConversationMembers"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MessagingCommandResult"
+            }
+          },
+          "conversation-read": {
+            "scopes": [
+              "messaging.read"
+            ],
+            "request": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ConversationRead"
+                }
+              ]
+            },
+            "response": {
+              "$ref": "#/components/schemas/MessagingCommandResult"
             }
           }
         }
@@ -1096,9 +1967,84 @@
           },
           {
             "$ref": "#/components/schemas/TaskParentsCommand"
+          },
+          {
+            "$ref": "#/components/schemas/UploadStart"
+          },
+          {
+            "$ref": "#/components/schemas/UploadCommand"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectMediaCreate"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectMediaUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/ProjectMediaDelete"
+          },
+          {
+            "$ref": "#/components/schemas/ReleaseCreate"
+          },
+          {
+            "$ref": "#/components/schemas/ReleaseUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/ReleaseListingCommand"
+          },
+          {
+            "$ref": "#/components/schemas/PublicCopyCommand"
+          },
+          {
+            "$ref": "#/components/schemas/PublicationCommand"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarEventCreate"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarEventUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarOccurrenceUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarParticipantAdd"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarParticipantUpdate"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarParticipantManage"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarParticipantRespond"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarReminderAdd"
+          },
+          {
+            "$ref": "#/components/schemas/CalendarReminderRemove"
+          },
+          {
+            "$ref": "#/components/schemas/MeetingNotes"
+          },
+          {
+            "$ref": "#/components/schemas/MeetingGenerateAgenda"
+          },
+          {
+            "$ref": "#/components/schemas/ConversationCreate"
+          },
+          {
+            "$ref": "#/components/schemas/MessageSend"
+          },
+          {
+            "$ref": "#/components/schemas/ConversationMembers"
+          },
+          {
+            "$ref": "#/components/schemas/ConversationRead"
           }
         ],
-        "description": "Match the resource query: project-sync=SyncRequest; projects=ProjectCreate/ProjectUpdate; tasks=TaskCreate/TaskUpdate; task-parents=TaskParentsCommand. Query and body form one operation; body shapes may overlap."
+        "description": "Match the resource query: project-sync=SyncRequest; projects=ProjectCreate/ProjectUpdate; tasks=TaskCreate/TaskUpdate; task-parents=TaskParentsCommand. Query and body form one operation; body shapes may overlap. New resource/body mapping is post.x-resource-contracts. New JSON domain commands allow source/dryRun; uploads reject dryRun=true. upload-chunks uses application/octet-stream."
       },
       "ProjectRecord": {
         "type": "object",
@@ -1513,15 +2459,7 @@
           "scopes": {
             "type": "array",
             "items": {
-              "type": "string",
-              "enum": [
-                "projects.read",
-                "projects.write",
-                "projects.create",
-                "tasks.read",
-                "tasks.write",
-                "task-links.write"
-              ]
+              "$ref": "#/components/schemas/ApiScope"
             }
           },
           "limits": {
@@ -1535,6 +2473,20 @@
               },
               "pageSize": {
                 "const": 100
+              },
+              "uploadChunkBytes": {
+                "type": "integer",
+                "minimum": 65536,
+                "maximum": 4194304
+              },
+              "imageBytes": {
+                "const": 8388608
+              },
+              "installerBytes": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 268435456,
+                "description": "Configured complete installer bound; default 256 MiB."
               }
             },
             "required": [
@@ -1558,6 +2510,63 @@
               },
               "inferredDeletion": {
                 "const": false
+              },
+              "projectUploads": {
+                "const": true
+              },
+              "explicitPublication": {
+                "const": true
+              },
+              "calendar": {
+                "const": true
+              },
+              "messaging": {
+                "const": true
+              },
+              "binaryDryRun": {
+                "const": false
+              }
+            },
+            "additionalProperties": true
+          },
+          "grantedScopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiScope"
+            },
+            "maxItems": 100
+          },
+          "uploadFormats": {
+            "type": "object",
+            "description": "Optional discovery metadata. File extensions omit the dot; purpose/kind installer still covers all release-package formats.",
+            "properties": {
+              "image": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "png",
+                    "jpg",
+                    "jpeg",
+                    "webp"
+                  ]
+                }
+              },
+              "installer": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "exe",
+                    "vsix",
+                    "zip",
+                    "7z",
+                    "rar",
+                    "iso"
+                  ]
+                }
               }
             },
             "additionalProperties": true
@@ -1570,7 +2579,8 @@
           "limits",
           "features"
         ],
-        "additionalProperties": true
+        "additionalProperties": true,
+        "description": "scopes intersect current account capabilities; grantedScopes are configured grants including read dependencies. Selected-project policy still applies. Calendar/messaging can have zero project grants; linked sources never widen delegated bounds."
       },
       "SuccessEnvelope": {
         "type": "object",
@@ -1635,6 +2645,69 @@
                   "task"
                 ],
                 "additionalProperties": true
+              },
+              {
+                "$ref": "#/components/schemas/AssetRecord"
+              },
+              {
+                "$ref": "#/components/schemas/AssetPage"
+              },
+              {
+                "$ref": "#/components/schemas/UploadResult"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectMediaRecord"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectMediaPage"
+              },
+              {
+                "$ref": "#/components/schemas/ReleaseRecord"
+              },
+              {
+                "$ref": "#/components/schemas/ReleasePage"
+              },
+              {
+                "$ref": "#/components/schemas/PublicCopyRecord"
+              },
+              {
+                "$ref": "#/components/schemas/PublicationRecord"
+              },
+              {
+                "$ref": "#/components/schemas/MediaCommandResult"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarEventDetail"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarEventPage"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarOccurrencePage"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarOptions"
+              },
+              {
+                "$ref": "#/components/schemas/CalendarCommandResult"
+              },
+              {
+                "$ref": "#/components/schemas/MeetingResult"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationRecord"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationPage"
+              },
+              {
+                "$ref": "#/components/schemas/MessagePage"
+              },
+              {
+                "$ref": "#/components/schemas/MessagingPeoplePage"
+              },
+              {
+                "$ref": "#/components/schemas/MessagingCommandResult"
               }
             ]
           },
@@ -1685,7 +2758,3600 @@
           "error"
         ],
         "additionalProperties": true
+      },
+      "ApiScope": {
+        "type": "string",
+        "enum": [
+          "projects.read",
+          "projects.write",
+          "projects.create",
+          "tasks.read",
+          "tasks.write",
+          "task-links.write",
+          "assets.read",
+          "assets.write",
+          "releases.read",
+          "releases.write",
+          "public-copy.read",
+          "public-copy.write",
+          "publication.read",
+          "publication.write",
+          "calendar.read",
+          "calendar.write",
+          "calendar.invite",
+          "meetings.read",
+          "meetings.write",
+          "messaging.read",
+          "messaging.write",
+          "messaging.members"
+        ]
+      },
+      "Sha256": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "AssetRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "image",
+              "installer"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "mimeType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "fileSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "fileReady": {
+            "type": "boolean"
+          },
+          "contentUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Same-origin API URL requiring a Bearer header; contains no credential."
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "kind",
+          "fileName",
+          "mimeType",
+          "fileSize",
+          "sha256",
+          "fileReady",
+          "contentUrl"
+        ],
+        "additionalProperties": true
+      },
+      "AssetPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssetRecord"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "UploadPart": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          }
+        },
+        "required": [
+          "index",
+          "sha256"
+        ],
+        "additionalProperties": true
+      },
+      "UploadRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "image",
+              "installer"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180
+          },
+          "fileSize": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "expectedSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "chunkBytes": {
+            "type": "integer",
+            "minimum": 65536,
+            "maximum": 4194304
+          },
+          "totalChunks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4096
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "active",
+              "complete",
+              "cancelled"
+            ]
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "received": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UploadPart"
+            },
+            "maxItems": 4096
+          },
+          "assetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "externalId",
+          "purpose",
+          "fileName",
+          "fileSize",
+          "expectedSha256",
+          "chunkBytes",
+          "totalChunks",
+          "state",
+          "expiresAt",
+          "received",
+          "assetId"
+        ],
+        "additionalProperties": true
+      },
+      "UploadResult": {
+        "type": "object",
+        "properties": {
+          "upload": {
+            "$ref": "#/components/schemas/UploadRecord"
+          },
+          "asset": {
+            "$ref": "#/components/schemas/AssetRecord"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4095
+          },
+          "sha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "upload"
+        ],
+        "additionalProperties": true
+      },
+      "UploadStart": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "start"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "image",
+              "installer"
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 180,
+            "description": "No paths/control characters. Images: PNG/JPEG/WebP. Release packages: EXE/VSIX/ZIP/7z/RAR/ISO; bytes validated before registration, stored without extraction or execution."
+          },
+          "fileSize": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Images at most 8388608 bytes. Installers default 268435456 bytes; configured bound is capabilities.limits.installerBytes."
+          },
+          "expectedSha256": {
+            "$ref": "#/components/schemas/Sha256"
+          },
+          "chunkBytes": {
+            "type": "integer",
+            "minimum": 65536,
+            "default": 1048576,
+            "description": "Preferred size, clamped to advertised uploadChunkBytes at most 4194304; negotiated size returned. At most4096 parts."
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "const": false,
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "projectId",
+          "externalId",
+          "purpose",
+          "fileName",
+          "fileSize",
+          "expectedSha256"
+        ],
+        "additionalProperties": false,
+        "description": "resource=uploads. Stable externalId belongs to this integration; different content conflicts. Starts private staging only; finish never lists or publishes.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "purpose": {
+                  "const": "image"
+                }
+              },
+              "required": [
+                "purpose"
+              ]
+            },
+            "then": {
+              "properties": {
+                "fileSize": {
+                  "maximum": 8388608
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "purpose": {
+                  "const": "installer"
+                }
+              },
+              "required": [
+                "purpose"
+              ]
+            },
+            "then": {
+              "properties": {
+                "fileName": {
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._ ()+-]*\\.(?:[eE][xX][eE]|[vV][sS][iI][xX]|[zZ][iI][pP]|7[zZ]|[rR][aA][rR]|[iI][sS][oO])$"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "UploadCommand": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "finish",
+              "cancel"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "const": false,
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "id"
+        ],
+        "additionalProperties": false,
+        "description": "resource=uploads. finish verifies all parts, complete SHA-256, format and project write policy before private registration. cancel preserves a completed registered asset."
+      },
+      "MediaFields": {
+        "type": "object",
+        "properties": {
+          "releaseId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "artwork",
+              "screenshot",
+              "reference"
+            ]
+          },
+          "assetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "url": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "thumbnailAssetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 200
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Images must belong to the same allowed project or use a validated URL. Saving needs nonempty alt and an image source."
+      },
+      "ProjectMediaRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "projectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "releaseId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PortalId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "artwork",
+                  "screenshot",
+                  "reference"
+                ]
+              },
+              "assetId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PortalId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "url": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 2000
+              },
+              "thumbnailAssetId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PortalId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "thumbnailUrl": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 2000
+              },
+              "alt": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 200
+              },
+              "sortOrder": {
+                "type": "integer"
+              }
+            },
+            "additionalProperties": true,
+            "description": "Images must belong to the same allowed project or use a validated URL. Saving needs nonempty alt and an image source."
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "projectRevision",
+          "fields"
+        ],
+        "additionalProperties": true
+      },
+      "ProjectMediaPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectMediaRecord"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "PublicCopyFields": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80,
+            "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$"
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 150
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "software",
+              "worlds",
+              "frameworks",
+              "music"
+            ]
+          },
+          "categoryLabel": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 100
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1200
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 15000
+          },
+          "repositoryUrl": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000,
+            "description": "Empty or HTTPS github.com/owner/repository URL."
+          },
+          "websiteUrl": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "url": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "label",
+                "url"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "maxItems": 12,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicCopyRecord": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "projectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 80,
+                "pattern": "^(?:[a-z0-9]+(?:-[a-z0-9]+)*)?$"
+              },
+              "displayName": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 150
+              },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "software",
+                  "worlds",
+                  "frameworks",
+                  "music"
+                ]
+              },
+              "categoryLabel": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 100
+              },
+              "summary": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 1200
+              },
+              "description": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 15000
+              },
+              "repositoryUrl": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 2000,
+                "description": "Empty or HTTPS github.com/owner/repository URL."
+              },
+              "websiteUrl": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 2000
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "url": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 2000
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 10
+              },
+              "tags": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "maxItems": 12,
+                "uniqueItems": true
+              }
+            },
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "projectId",
+          "projectRevision",
+          "fields"
+        ],
+        "additionalProperties": true
+      },
+      "ReleaseFields": {
+        "type": "object",
+        "properties": {
+          "appName": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 150
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 5000
+          },
+          "version": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 60
+          },
+          "publishedOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updatedOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fileName": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 180,
+            "description": "Empty draft or EXE/VSIX/ZIP/7z/RAR/ISO release filename without paths. Packages are stored without extraction or execution.",
+            "pattern": "^(?:[^\\\\/\\x00-\\x1f]*\\.(?:[eE][xX][eE]|[vV][sS][iI][xX]|[zZ][iI][pP]|7[zZ]|[rR][aA][rR]|[iI][sS][oO]))?$"
+          },
+          "installerAssetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "externalUrl": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000,
+            "description": "Empty or direct HTTPS EXE/VSIX/ZIP/7z/RAR/ISO asset URL (the decoded URL path must end in a supported extension). Uploaded package and external URL are mutually exclusive."
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublicationFields": {
+        "type": "object",
+        "properties": {
+          "homepage": {
+            "type": "boolean"
+          },
+          "projectsPage": {
+            "type": "boolean"
+          },
+          "projectsMenu": {
+            "type": "boolean"
+          },
+          "downloadsPage": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReadinessCheck": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "panel": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "ok",
+          "panel",
+          "detail"
+        ],
+        "additionalProperties": true
+      },
+      "PlacementReadiness": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReadinessCheck"
+            }
+          },
+          "scheduledOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ready",
+          "checks",
+          "scheduledOn"
+        ],
+        "additionalProperties": true
+      },
+      "ReleaseRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "projectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "appName": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 150
+              },
+              "description": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 5000
+              },
+              "version": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 60
+              },
+              "publishedOn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "updatedOn": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "fileName": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 180,
+                "description": "Empty draft or EXE/VSIX/ZIP/7z/RAR/ISO release filename without paths. Packages are stored without extraction or execution.",
+                "pattern": "^(?:[^\\\\/\\x00-\\x1f]*\\.(?:[eE][xX][eE]|[vV][sS][iI][xX]|[zZ][iI][pP]|7[zZ]|[rR][aA][rR]|[iI][sS][oO]))?$"
+              },
+              "installerAssetId": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PortalId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "externalUrl": {
+                "type": "string",
+                "minLength": 0,
+                "maxLength": 2000,
+                "description": "Empty or direct HTTPS EXE/VSIX/ZIP/7z/RAR/ISO asset URL (the decoded URL path must end in a supported extension). Uploaded package and external URL are mutually exclusive."
+              },
+              "sortOrder": {
+                "type": "integer"
+              },
+              "listed": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          },
+          "file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetRecord"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "revision",
+          "projectRevision",
+          "fields",
+          "file"
+        ],
+        "additionalProperties": true
+      },
+      "ReleasePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRecord"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "PublicationRecord": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "projectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "placements": {
+            "type": "object",
+            "properties": {
+              "homepage": {
+                "type": "boolean"
+              },
+              "projectsPage": {
+                "type": "boolean"
+              },
+              "projectsMenu": {
+                "type": "boolean"
+              },
+              "downloadsPage": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "homepage",
+              "projectsPage",
+              "projectsMenu",
+              "downloadsPage"
+            ],
+            "additionalProperties": true
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "readiness": {
+            "type": "object",
+            "properties": {
+              "homepage": {
+                "$ref": "#/components/schemas/PlacementReadiness"
+              },
+              "projectsPage": {
+                "$ref": "#/components/schemas/PlacementReadiness"
+              },
+              "projectsMenu": {
+                "$ref": "#/components/schemas/PlacementReadiness"
+              },
+              "downloadsPage": {
+                "$ref": "#/components/schemas/PlacementReadiness"
+              }
+            },
+            "required": [
+              "homepage",
+              "projectsPage",
+              "projectsMenu",
+              "downloadsPage"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "projectId",
+          "projectRevision",
+          "placements",
+          "sortOrder",
+          "readiness"
+        ],
+        "additionalProperties": true
+      },
+      "ProjectMediaCreate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "create"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/MediaFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          }
+        },
+        "required": [
+          "action",
+          "projectId",
+          "expectedProjectRevision",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectMediaUpdate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/MediaFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId",
+            "description": "Optional redundant context; canonical child identity determines the selected project."
+          }
+        },
+        "required": [
+          "action",
+          "expectedProjectRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "externalId"
+            ]
+          }
+        ]
+      },
+      "ProjectMediaDelete": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "delete"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId",
+            "description": "Optional redundant context; canonical child identity determines the selected project."
+          }
+        },
+        "required": [
+          "action",
+          "expectedProjectRevision"
+        ],
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "externalId"
+            ]
+          }
+        ]
+      },
+      "ReleaseCreate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "create"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ReleaseFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          }
+        },
+        "required": [
+          "action",
+          "projectId",
+          "expectedProjectRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Creates an unlisted draft; listing/publication require separate publication.write commands."
+      },
+      "ReleaseUpdate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ReleaseFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId",
+            "description": "Optional redundant context; canonical child identity determines the selected project."
+          }
+        },
+        "required": [
+          "action",
+          "expectedProjectRevision",
+          "expectedRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Preserves listed intent; fields.listed rejected. Both project/release revisions are checked.",
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "externalId"
+            ]
+          }
+        ]
+      },
+      "ReleaseListingCommand": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "listed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "listed"
+            ],
+            "additionalProperties": false
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId",
+            "description": "Optional redundant context; canonical child identity determines the selected project."
+          }
+        },
+        "required": [
+          "expectedProjectRevision",
+          "expectedRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "resource=release-listing. Requires publication.write/current native publication authority; public readiness/date checks still apply.",
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "externalId"
+            ]
+          }
+        ]
+      },
+      "PublicCopyCommand": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/PublicCopyFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedProjectRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "resource=public-copy; omitted fields preserve copy and placement flags do not change."
+      },
+      "PublicationCommand": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "projectId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedProjectRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/PublicationFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false,
+            "description": "Validate in a transaction then roll back records, receipts and audit. Binary upload commands reject true."
+          }
+        },
+        "required": [
+          "projectId",
+          "expectedProjectRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "resource=publication; explicit placement/order edit. Readiness gates enabled placements."
+      },
+      "MediaCommandResult": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectRecord"
+          },
+          "media": {
+            "$ref": "#/components/schemas/ProjectMediaRecord"
+          },
+          "release": {
+            "$ref": "#/components/schemas/ReleaseRecord"
+          },
+          "publicCopy": {
+            "$ref": "#/components/schemas/PublicCopyRecord"
+          },
+          "publication": {
+            "$ref": "#/components/schemas/PublicationRecord"
+          },
+          "deletedMediaId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": true
+      },
+      "CalendarLocalTime": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:[T ]\\d{2}:\\d{2}(?::00)?)?$",
+        "description": "Event/override INPUT uses local wall time in event.timezone. All-day input may be YYYY-MM-DD; timed minutes multiples of 10, seconds 00. Exclusive end is at most 366 days later, years 1900-2200. DST gaps fail; ambiguous times require offset minutes."
+      },
+      "CalendarRecurrence": {
+        "type": "object",
+        "properties": {
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "yearly"
+            ]
+          },
+          "interval": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 366,
+            "default": 1
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "MO",
+                "TU",
+                "WE",
+                "TH",
+                "FR",
+                "SA",
+                "SU"
+              ]
+            },
+            "maxItems": 7,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "frequency"
+        ],
+        "additionalProperties": false,
+        "description": "until inclusive; weekdays only for weekly recurrence, first date must match."
+      },
+      "CalendarEventFields": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 50000
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "task",
+              "reminder",
+              "meeting",
+              "other"
+            ],
+            "default": "other"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "completed",
+              "cancelled"
+            ],
+            "default": "scheduled"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "critical"
+            ],
+            "default": "normal"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "group",
+              "organization"
+            ],
+            "default": "personal"
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Explicit IANA timezone such as America/Chicago, independent of display preferences.",
+            "default": "UTC"
+          },
+          "allDay": {
+            "type": "boolean",
+            "default": false
+          },
+          "start": {
+            "$ref": "#/components/schemas/CalendarLocalTime"
+          },
+          "end": {
+            "$ref": "#/components/schemas/CalendarLocalTime"
+          },
+          "startOffsetMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -1440,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endOffsetMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -1440,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detailsMode": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "independent"
+            ],
+            "default": "shared"
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarRecurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "taskIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 25,
+            "uniqueItems": true
+          },
+          "accessUserIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "accessGroupIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CalendarEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "ownerName": {
+            "type": "string"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "canEditStructure": {
+            "type": "boolean"
+          },
+          "systemSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null,
+              "integration-token-expiry"
+            ],
+            "readOnly": true
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 50000
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "task",
+              "reminder",
+              "meeting",
+              "other"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "critical"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "personal",
+              "group",
+              "organization"
+            ]
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Explicit IANA timezone such as America/Chicago, independent of display preferences."
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "start": {
+            "$ref": "#/components/schemas/CalendarLocalTime"
+          },
+          "end": {
+            "$ref": "#/components/schemas/CalendarLocalTime"
+          },
+          "startOffsetMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -1440,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endOffsetMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -1440,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detailsMode": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "independent"
+            ]
+          },
+          "recurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarRecurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "taskIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "maxItems": 25,
+            "uniqueItems": true
+          },
+          "accessUserIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "accessGroupIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          }
+        },
+        "required": [
+          "id",
+          "revision",
+          "generation"
+        ],
+        "additionalProperties": true,
+        "description": "start/end are local wall times. systemSource is response-only; token-expiry events remain owned by token lifecycle commands."
+      },
+      "CalendarOccurrence": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "eventRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "generation": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "recurrenceLocal": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "systemSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null,
+              "integration-token-expiry"
+            ],
+            "readOnly": true
+          },
+          "state": {
+            "type": "string"
+          },
+          "eventState": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "projectIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "taskIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 25
+          },
+          "recurring": {
+            "type": "boolean"
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "canManage": {
+            "type": "boolean"
+          },
+          "detailsMode": {
+            "type": "string"
+          },
+          "isCurrent": {
+            "type": "boolean"
+          },
+          "participantId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "participantRevision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Revision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "responseState": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "revision",
+          "eventRevision",
+          "generation",
+          "start",
+          "end"
+        ],
+        "additionalProperties": true,
+        "description": "Timed start/end are UTC RFC3339; all-day values are dates. Override input uses event-local wall time. Old generations cannot be edited."
+      },
+      "CalendarEventPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarEvent"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "CalendarOccurrencePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarOccurrence"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "CalendarParticipant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "userId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contactId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "responseState": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "pending",
+              "accepted",
+              "declined"
+            ]
+          },
+          "responseReason": {
+            "type": "string"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "invitationVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "invitedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "respondedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "userId",
+          "contactId",
+          "role",
+          "responseState",
+          "revision",
+          "canEdit"
+        ],
+        "additionalProperties": true,
+        "description": "Response reasons visible only to organizer/Global or responding account. Listed participants gain no record read/edit grant by default."
+      },
+      "CalendarReminder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "minutesBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          },
+          "allDayTime": {
+            "$ref": "#/components/schemas/ReminderClock"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "minutesBefore",
+          "allDayTime"
+        ],
+        "additionalProperties": true
+      },
+      "ReminderClock": {
+        "type": "string",
+        "pattern": "^(?:[01]\\d|2[0-3]):[0-5]0$",
+        "default": "09:00",
+        "description": "Local all-day reminder clock at ten-minute precision."
+      },
+      "CalendarEventDetail": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CalendarEvent"
+          },
+          "participants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarParticipant"
+            }
+          },
+          "reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarReminder"
+            }
+          }
+        },
+        "required": [
+          "event",
+          "participants",
+          "reminders"
+        ],
+        "additionalProperties": true,
+        "description": "Excludes meeting notes/agenda/recordings; reminders belong to caller."
+      },
+      "ReferenceOption": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label"
+        ],
+        "additionalProperties": true
+      },
+      "CalendarOptions": {
+        "type": "object",
+        "properties": {
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOption"
+            },
+            "maxItems": 100
+          },
+          "participantRoles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOption"
+            },
+            "maxItems": 100
+          },
+          "priorities": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOption"
+            },
+            "maxItems": 100
+          },
+          "detailModes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOption"
+            },
+            "maxItems": 100
+          },
+          "recurrenceFrequencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOption"
+            },
+            "maxItems": 100
+          },
+          "weekdays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReferenceOption"
+            },
+            "maxItems": 100
+          },
+          "limits": {
+            "type": "object",
+            "properties": {
+              "windowDays": {
+                "const": 366
+              },
+              "pageSize": {
+                "const": 100
+              },
+              "minuteInterval": {
+                "const": 10
+              }
+            },
+            "required": [
+              "windowDays",
+              "pageSize",
+              "minuteInterval"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "eventTypes",
+          "participantRoles",
+          "priorities",
+          "detailModes",
+          "recurrenceFrequencies",
+          "weekdays",
+          "limits"
+        ],
+        "additionalProperties": true
+      },
+      "CalendarEventCreate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "create"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/CalendarEventFields",
+            "required": [
+              "title",
+              "start",
+              "end"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Cannot select id/expectedRevision/replaceSchedule. externalId is integration-scoped. Linked projects/tasks satisfy both delegated and native policy."
+      },
+      "CalendarEventUpdate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "externalId": {
+            "$ref": "#/components/schemas/ExternalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/CalendarEventFields"
+          },
+          "replaceSchedule": {
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "expectedRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Event revision. Changed recurring schedule requires explicit replaceSchedule; omitted fields preserved.",
+        "anyOf": [
+          {
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "required": [
+              "externalId"
+            ]
+          }
+        ]
+      },
+      "CalendarOccurrenceFields": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "$ref": "#/components/schemas/CalendarLocalTime"
+          },
+          "end": {
+            "$ref": "#/components/schemas/CalendarLocalTime"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 50000
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "appointment",
+              "task",
+              "reminder",
+              "meeting",
+              "other"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "normal",
+              "high",
+              "critical"
+            ]
+          },
+          "startOffsetMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -1440,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endOffsetMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -1440,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Detail edits require independent series details; type/state/priority need organizer authority."
+      },
+      "CalendarOccurrenceUpdate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/CalendarOccurrenceFields"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "id",
+          "expectedRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Uses occurrence revision, not event revision. Current generation and event association revalidated."
+      },
+      "CalendarParticipantInput": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contactId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "userId"
+            ],
+            "properties": {
+              "userId": {
+                "$ref": "#/components/schemas/PortalId"
+              }
+            }
+          },
+          {
+            "required": [
+              "contactId"
+            ],
+            "properties": {
+              "contactId": {
+                "$ref": "#/components/schemas/PortalId"
+              }
+            }
+          }
+        ]
+      },
+      "CalendarParticipantAdd": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "add"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "participant": {
+            "$ref": "#/components/schemas/CalendarParticipantInput"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "eventId",
+          "expectedRevision",
+          "participant"
+        ],
+        "additionalProperties": false,
+        "description": "Uses EVENT revision. Exactly one active portal account or accessible contact. Editing grants require portal account with source access."
+      },
+      "CalendarParticipantUpdate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "update"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "participantId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "fields": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "canEdit": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "participantId",
+          "expectedRevision",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Uses PARTICIPANT revision; organizer/Global control required."
+      },
+      "CalendarParticipantManage": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "invite"
+            ]
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "participantId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "participantId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false,
+        "description": "Uses PARTICIPANT revision. invite requires calendar.invite; remove requires calendar.write. Organizer/Global policy applies."
+      },
+      "CalendarParticipantRespond": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "respond"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "participantId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "response": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "declined"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 2000,
+            "description": "Optional reason for a declined invitation, at most 2000 characters. For response=accepted the reason must be empty after trimming."
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "participantId",
+          "expectedRevision",
+          "response"
+        ],
+        "additionalProperties": false,
+        "description": "Uses PARTICIPANT revision. Only delegating account answers its own invitation; optional occurrence selects one current occurrence."
+      },
+      "CalendarReminderAdd": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "add"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "minutesBefore": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 525600
+          },
+          "allDayTime": {
+            "$ref": "#/components/schemas/ReminderClock"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "eventId",
+          "expectedRevision",
+          "minutesBefore"
+        ],
+        "additionalProperties": false,
+        "description": "Uses EVENT revision; creates caller-owned reminder."
+      },
+      "CalendarReminderRemove": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "remove"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "reminderId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "expectedRevision",
+          "reminderId"
+        ],
+        "additionalProperties": false,
+        "description": "Only caller-owned reminder removed; uses current EVENT revision."
+      },
+      "MeetingAgendaItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "taskId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "taskId",
+          "title",
+          "notes",
+          "sortOrder"
+        ],
+        "additionalProperties": true
+      },
+      "MeetingRecordingMetadata": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "occurrenceId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resourceId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "title": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "eventId",
+          "occurrenceId",
+          "resourceId",
+          "title",
+          "fileName",
+          "mimeType",
+          "createdAt"
+        ],
+        "additionalProperties": true,
+        "description": "Metadata only. No session download URL, audio binary or microphone contract."
+      },
+      "MeetingRecord": {
+        "type": "object",
+        "properties": {
+          "agenda": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "occurrenceAgenda": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurrenceNotes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeetingAgendaItem"
+            }
+          },
+          "recordings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeetingRecordingMetadata"
+            }
+          }
+        },
+        "required": [
+          "agenda",
+          "notes",
+          "occurrenceAgenda",
+          "occurrenceNotes",
+          "items",
+          "recordings"
+        ],
+        "additionalProperties": true
+      },
+      "MeetingResult": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CalendarEvent"
+          },
+          "occurrence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarOccurrence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meeting": {
+            "$ref": "#/components/schemas/MeetingRecord"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "event",
+          "occurrence",
+          "meeting"
+        ],
+        "additionalProperties": true
+      },
+      "MeetingNotes": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "notes"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "occurrenceId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "agenda": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 50000
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 50000
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "eventId",
+          "expectedRevision"
+        ],
+        "additionalProperties": false,
+        "description": "Omitted notes/agenda preserved; optional occurrence selects occurrence notes. EVENT revision/native edit policy."
+      },
+      "MeetingGenerateAgenda": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "generate-agenda"
+          },
+          "eventId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "taskIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "eventId",
+          "expectedRevision",
+          "taskIds"
+        ],
+        "additionalProperties": false,
+        "description": "Series agenda from explicit permitted task IDs; no occurrenceId/agenda/notes fields."
+      },
+      "CalendarCommandResult": {
+        "type": "object",
+        "properties": {
+          "event": {
+            "$ref": "#/components/schemas/CalendarEvent"
+          },
+          "occurrence": {
+            "$ref": "#/components/schemas/CalendarOccurrence"
+          },
+          "participant": {
+            "$ref": "#/components/schemas/CalendarParticipant"
+          },
+          "removedParticipantId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "reminder": {
+            "$ref": "#/components/schemas/CalendarReminder"
+          },
+          "removedReminderId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "anyOf": [
+          {
+            "required": [
+              "event"
+            ]
+          },
+          {
+            "required": [
+              "occurrence"
+            ]
+          }
+        ]
+      },
+      "ConversationRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "ownerId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "revision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 101,
+            "uniqueItems": true
+          },
+          "canManageMembers": {
+            "type": "boolean"
+          },
+          "lastReadAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unread": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ownerId",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "memberIds",
+          "canManageMembers",
+          "lastReadAt",
+          "unread"
+        ],
+        "additionalProperties": true,
+        "description": "Membership or explicit native Global override. No project association. Fixed creation order; messages/members change revision/updatedAt."
+      },
+      "MessageRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "conversationId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "userId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "conversationId",
+          "userId",
+          "body",
+          "createdAt"
+        ],
+        "additionalProperties": true,
+        "description": "userId always the delegating account; no forged sender/system identity accepted."
+      },
+      "MessagingPerson": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": true,
+        "description": "Active portal-capable account discovery only. No emails, roles, inactive accounts, private contacts or groups."
+      },
+      "ConversationPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationRecord"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "MessagePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessageRecord"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "MessagingPeoplePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MessagingPerson"
+            },
+            "maxItems": 100
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 512
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "additionalProperties": true
+      },
+      "ConversationCreate": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "create"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "action",
+          "name",
+          "memberIds"
+        ],
+        "additionalProperties": false,
+        "description": "Owner is delegating account and always retained. Members must be active portal accounts."
+      },
+      "MessageSend": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "conversationId",
+          "body"
+        ],
+        "additionalProperties": false,
+        "description": "Native membership/Global send as delegating account. No action/owner/sender/attachment fields."
+      },
+      "ConversationMembers": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "expectedRevision": {
+            "$ref": "#/components/schemas/Revision"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "maxItems": 100,
+            "uniqueItems": true,
+            "minItems": 1
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "conversationId",
+          "expectedRevision",
+          "memberIds"
+        ],
+        "additionalProperties": false,
+        "description": "messaging.members and current owner/Global required. Owner retained. Native browser edits share revision guard."
+      },
+      "ConversationRead": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "throughMessageId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceMetadata"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "conversationId"
+        ],
+        "additionalProperties": false,
+        "description": "Caller-only ack. Optional throughMessageId belongs to this conversation and advances read marker monotonically; omitted marks current read. Global override never enrolls account."
+      },
+      "MessagingCommandResult": {
+        "type": "object",
+        "properties": {
+          "conversation": {
+            "$ref": "#/components/schemas/ConversationRecord"
+          },
+          "message": {
+            "$ref": "#/components/schemas/MessageRecord"
+          },
+          "conversationId": {
+            "$ref": "#/components/schemas/PortalId"
+          },
+          "lastReadAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "membershipManaged": {
+            "type": "boolean"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": true,
+        "description": "create/member commands return conversation; send returns conversation+message; ack returns conversationId+lastReadAt. Replay rechecks current conversation/management policy; removed members cannot replay contents.",
+        "anyOf": [
+          {
+            "required": [
+              "conversation"
+            ]
+          },
+          {
+            "required": [
+              "conversationId",
+              "lastReadAt"
+            ]
+          }
+        ]
+      },
+      "ProjectCommandResult": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectRecord"
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "additionalProperties": true
+      },
+      "TaskCommandResult": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/TaskRecord"
+          },
+          "parentIds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PortalId"
+            },
+            "uniqueItems": true,
+            "maxItems": 100
+          },
+          "runId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "additionalProperties": true
       }
     }
+  },
+  "x-scope-dependencies": {
+    "description": "*.write includes matching *.read; task-links.write uses tasks.read. Project-scoped grants also include projects.read. calendar.invite and meetings.* include calendar.read; messaging.members includes messaging.read. Explicit stored dependencies never bypass current account/audience policy.",
+    "projectScoped": [
+      "projects.read",
+      "projects.write",
+      "projects.create",
+      "tasks.read",
+      "tasks.write",
+      "task-links.write",
+      "assets.read",
+      "assets.write",
+      "releases.read",
+      "releases.write",
+      "public-copy.read",
+      "public-copy.write",
+      "publication.read",
+      "publication.write"
+    ],
+    "standalone": [
+      "calendar.read",
+      "calendar.write",
+      "calendar.invite",
+      "meetings.read",
+      "meetings.write",
+      "messaging.read",
+      "messaging.write",
+      "messaging.members"
+    ]
   }
 }

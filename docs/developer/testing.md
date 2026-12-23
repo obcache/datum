@@ -40,3 +40,23 @@ Browser QA checks None/Parallax/Custom, URL/key/contract fields, masked keys,
 secret-free persistence and frontend GitHub normalization. Live Datum dogfooding
 uses a locally supplied ignored credential; new-project smoke tests use mock API
 fixtures unless the user explicitly selects a live Parallax integration.
+
+The delivery suite uses a contract fixture to check automatic image/release writes,
+checksummed chunks, resume after lost chunk/finish/metadata responses, idempotency,
+manual metadata preservation, conflicting edits, dry runs with no binary writes,
+unsupported formats, size/scope checks, secret exclusion, changed files/symlinks,
+rate-limit stopping and credential-namespace isolation of task writes.
+
+Current-project recovery coverage includes prompt-free saved configuration, missing
+settings, Custom-contract reuse, ambiguous project selection, URL canonicalization
+parity, read-only inspection, inaccessible/stale IDs, already-adopted reconciliation,
+manual portal text and ordinary conflict protection, repeated installation, seed
+provenance, environment-only credentials and concurrent package edits. Curationist
+is the live repro: original copied client returns project-body 409; corrected
+client dry run and real Update pass while preserving existing app edits and IDs.
+
+Example-file regression tests cover owned BOM/CRLF conversions, changed and unowned
+examples for Parallax/Custom, preserved Custom adapters, and Update -> failed sync
+-> Update with unchanged source IDs, credentials, pending records and upload resume
+state. Repeated installation must write no files. Actual client-code edits still
+stop before public writes.

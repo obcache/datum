@@ -16,13 +16,43 @@ pending work without failing a successful build. npm run pm:sync reports failure
 through its exit status; pm:sync:dry validates against the portal without remote
 writes. pm:collect stages source tasks and asset metadata locally without requests.
 Dry runs still collect/stage local source IDs; they never register remote records.
+Parallax pm:upload retries only asset/release delivery against the saved projectId,
+independently of project/task conflicts. It preserves pending task state.
+Parallax pm:inspect checks the saved connection/project read-only: no source markers,
+config/state files, tasks or binary records are changed. Both the portal base URL
+and the full /api/index.php URL are accepted, including deployment subfolders.
 
 Creation runs an initial sync automatically when PM integration is selected.
 The first sync resolves configured projectId/externalProjectId, then an unambiguous
 authorized project name, or registers this project. The canonical ID is saved in
-private config. Multiple name matches stop for explicit ID selection. Create/Add/Upgrade
-uses --adopt once to bind existing task/project revisions; normal builds never
-refresh revisions to force an overwrite. Treat HTTP 409 as a reviewable conflict.
+private config. Multiple name matches require selection. Datum: Update Current
+Project adds or refreshes the framework automatically and reuses valid saved
+endpoints, local/environment keys and Custom contracts without prompting again.
+It verifies saved IDs, source mappings and authorized case-insensitive name aliases.
+A stale ID can be rebound to a verified match; an inaccessible project never
+silently becomes a replacement registration. Legacy Add/Upgrade command IDs are
+compatibility aliases; the Command Palette shows the single Update command.
+
+Update preserves customized or untracked config.example.json files and reports
+their paths without blocking the tooling refresh. Ignored config.json is the
+active connection; sync never writes to the reference example. Ownership checks
+tolerate UTF-8 BOM and LF/CRLF conversion. Actual edits to integration code still
+require review. Pending sync/upload state is retained during local updates.
+
+Update runs --reconcile --skip-assets even for already-adopted projects. It stages
+asset inventory; successful builds/packages or pm:upload perform binary delivery.
+--adopt remains an alias for explicit reconciliation. Canonical portal names and
+manual text outside the managed context markers are preserved. The previous portal
+description is saved privately in reconciliation.json. Normal builds never refresh
+revisions to force an overwrite. Treat HTTP 409 as a reviewable conflict.
+Changed credentials require explicit binding review through Update or
+pm:sync --reconcile before task writes. A new integration has a new source namespace;
+token replacement within the same integration retains mappings. Existing projects
+must be selected explicitly in that integration's allowed project list.
+Errors identify the failing request/resource: GET capabilities 404 means endpoint
+routing, GET project 404 means project identity/access, and POST project-sync 409
+means competing source/portal edits. An unregistered external source lookup can
+legitimately return 404 during discovery and is not itself a connection failure.
 
 ## Source Of Record And Reconciliation
 
@@ -45,8 +75,28 @@ integration namespace to evade a conflict. Pending files record retryable failur
 ## Assets And Releases
 
 Logos/artwork, smoke-test screenshots and dist binaries are inventoried by relative
-path, content hash and package version in the private asset-queue.json. The supplied
-API has no asset/release upload endpoints: these entries stay pending until a
-compatible upload contract is supplied. Do not invent private website endpoints.
+path, content hash and package version in the private asset-queue.json.
+Read API.md for the delivery contract. Effective assets.read/write and
+releases.read/write scopes plus explicit project access are required. Supported
+PNG/JPEG/WebP images and EXE/VSIX/ZIP/7z/RAR/ISO releases upload through bounded,
+checksummed resumable chunks; capability discovery supplies the current limits.
+Unsupported original formats (including SVG/ICO) remain pending without conversion.
+Dry runs send no binary bytes or delivery mutations. Changed files, symlinks,
+embedded credentials and checksum mismatches stop before registration.
+
+Successful image delivery creates additive reference/screenshot records. The
+portal's artwork role replaces its one primary cover; automatic sync never chooses
+that role or changes an existing record's role. Choose primary artwork in Parallax.
+Release delivery
+creates unlisted drafts with version, file hash and collection-time repository
+commit context. That commit is an inventory reference, not proof of a clean build.
+Canonical upload/asset/media/release IDs and source field baselines stay private.
+Unchanged synchronized files reuse private delivery state without polling every
+record. Rate limits retain the queue and honor Retry-After on later invocations.
+Retries resume received chunks and recover committed responses before creating
+records. Portal-only metadata edits survive; competing edits remain pending.
+Successful task sync and delivery are independent: a task/project conflict can
+warn while authorized delivery still succeeds. No command lists a release publicly,
+changes publication placements, deletes portal files or sends messages.
 Never include local config/secrets in a release payload. Update artifact metadata
 after every successful build/package and when approved artwork/screenshots change.

@@ -47,6 +47,65 @@ target-specific helpers (including Inno) only for projects that select those tar
 
 ## Data And Integrations
 
+### Repeatable Updates With Existing PM Examples (2026-12-23)
+
+An existing `.parallax/config.example.json` or `.pm/config.example.json` must not
+block Update merely because its bytes differ from the recorded scaffold hash.
+These are reference examples; ignored `config.json` is the active connection.
+Preserve edited or untracked examples and report their paths while updating the
+remaining managed tooling. Do not claim ownership of preserved content. Refresh
+an unchanged owned example when its generated defaults change, with the usual
+private backup. Ownership checks tolerate UTF-8 BOM and LF/CRLF conversion without
+discarding actual integration-code edits. Sync must never rewrite examples.
+
+Verify Update -> failed/pending sync -> Update using both PM providers, legacy
+missing ownership, reformatted examples and Windows line endings. The second
+unchanged installation must write no files. Preserve active credentials, canonical
+and external IDs, source task markers, pending records, resumable upload state and
+Custom adapters. Actual modified integration code still requires review; this
+change does not resolve portal conflicts, alter project matching or discard queues.
+The VS Code extension/VSIX foundation and existing command names remain unchanged.
+
+### Unified Current-Project Update And PM Recovery (2026-12-23)
+
+Replace the two visible Add/Upgrade commands with **Datum: Update Current Project**.
+Inspect the trusted selected workspace to add the framework when absent or refresh
+Datum-owned framework/integration files when present. Keep legacy command IDs as
+compatibility aliases only. Preserve application sources/scripts, custom documents,
+credentials, canonical/source IDs and user edits; retain reviewed local backups.
+An unchanged repeat update should make no redundant edits or duplicate hooks.
+
+Infer existing PM configuration from installation metadata and project-local
+.parallax/.pm files. Reuse valid saved endpoint, local/environment credentials and
+Custom contract without prompting. Ask only for missing/invalid information or an
+ambiguous provider/project choice. Clearly label the Parallax field as accepting
+both the portal/base URL and the full API URL. Normalize supported host, subpath,
+API-directory and API-script forms exactly once; validate before any request.
+
+Preflight the connection read-only with resource/stage-aware diagnostics. Resolve
+existing project IDs, source mappings and paginated authorized case-insensitive
+name aliases before registering anything. A stale configured ID can be rebound
+only to a verified accessible mapping or unique reviewed match during explicit
+Update; a hidden/inaccessible project must not silently produce a duplicate.
+Ambiguous matches require selection. Keep externalProjectId stable. Distinguish
+an endpoint 404, an unregistered source lookup, an inaccessible canonical project,
+authentication/permissions and a revision/source conflict in diagnostics.
+
+Explicit Update must actually reconcile an already-adopted installation; the old
+--adopt branch must not be silently skipped. Preserve manual project description
+and task fields using reviewed source/portal baselines rather than refreshing
+revisions to force overwrite on unattended builds. Normal builds continue to retain
+conflicts. Updates must not duplicate tasks when an integration namespace changes.
+Keep project reconciliation independent of binary delivery; no public publication.
+
+Use E:/Production/Coding/curationist as the supplied untouched repro. Capture its
+initial config/client/state evidence before changing it. Current read-only discovery
+finds a valid full API URL and accessible canonical project (HTTP 200); its latest
+pending file records a project-body HTTP 409. Do not claim the reported historical
+404 reproduced until a traced request establishes it. Validate the fixed workflow
+in copies first, then upgrade the supplied project and verify real project/task sync
+without exposing secrets, creating duplicate portal projects or changing its app.
+
 ### Public Product Story And Portable Agent Handoffs
 
 Keep the root README focused on using Datum: installation, project creation,
@@ -120,16 +179,18 @@ Task identities persist through rename, reorder and completion. Legacy history
 supports reconciliation/context, while explicit current task sources govern status.
 Discover logo/artwork/screenshot and distribution artifacts using bounded paths,
 record relative path, kind, content hash and release version, and keep an idempotent
-pending asset/release queue. Asset upload is deferred until its API contract exists.
+pending asset/release queue. The 2026-12-16 delivery slice uses the updated contract
+for verified chunk uploads, image references and unlisted release drafts. Preserve
+unsupported formats and failed deliveries pending. Delivery can proceed using the
+saved canonical project ID even while a project/task conflict remains unresolved.
 
-Add **Datum: Add to Current Project** and **Datum: Upgrade Current Project**. Both
-operate on the selected trusted workspace, collect PM settings, discover/bind its
-remote identity and reconcile current/history task and project context. Add
-installs the optional integration onto an existing project. Upgrade refreshes
-Datum-owned integration files and instructions without replacing application
-scripts, user docs, local credentials, stable task IDs or canonical project ID.
-Use marked instruction sections, backups and an ownership/version manifest to
-make changes reviewable and repeatable. Conflicting user edits require review.
+Provide **Datum: Update Current Project** for selected trusted workspaces. It adds
+the framework when absent or refreshes owned files, reuses saved connection
+settings, discovers/binds an existing PM project and reconciles project/task
+context. Preserve application scripts, customized helpers/docs, private keys,
+source markers and canonical IDs. Prior Add/Upgrade IDs forward to the same
+automatic operation. Use marked sections, ownership hashes and private backups;
+refuse conflicting integration edits and concurrent file changes.
 
 Datum is the first integration consumer and is validated before seeding the client
 into new projects. Local mock-contract tests require no live credentials. A live
@@ -137,8 +198,11 @@ Datum test requires the actual API URL and a locally supplied token.
 
 ### Contract Decisions And Exclusions
 
-- The user confirmed that the supplied API currently supports project/task sync;
-  queue assets/binaries until an upload/release contract is provided.
+- The original bundle supported project/task sync only. Its assets/binaries stayed
+  queued until the updated upload/release contract was found on 2026-12-16.
+- Follow the updated contract's supported formats, scopes, project bounds,
+  checksum/chunk limits and explicit publication boundary. Do not expose a public
+  listing or placement as a side effect of automatic builds.
 - The user selected copying a Custom contract document plus an adapter hook.
 - The user selected warnings/pending work instead of failing successful builds.
 - The supplied bundle has no config.example.php or tools.example.json; it contains
@@ -186,17 +250,24 @@ Datum itself has no application login, roles, hosted API, server database or tra
    validation work in Quick Start and Custom modes and pass rendered smoke checks.
 9. Build hooks, registration/discovery/ID persistence, stable task completion,
    history reconciliation, conflicts/retries, pending queues, credential exclusion
-   and Add/Upgrade idempotency pass integration tests against a local mock API.
+   and Update idempotency pass integration tests against a local mock API.
 10. Generated project clients run from an isolated VSIX without the Datum checkout;
     Inno helpers emit projectName-version-win64.exe with least-access/dark defaults.
+11. Public README explains DCF/portal synergy and portable agent handoffs while
+    separating current capabilities from planned aggregate portal handoff export.
+12. Verified asset/release upload tests cover checksums, resumable chunks, lost
+    responses, stable identities, supported formats/scopes/limits, manual metadata,
+    conflict retention and dry runs without binary writes. Releases stay unlisted.
 
 ## Exclusions And Assumptions
 
 No Electron runtime or installer for Datum, hosted backend, mandatory account,
 unrelated redesign, application implementations in generated projects, automatic
-Marketplace publication, source-repository changes or commit/push are included.
+Marketplace publication or changes to the imported source repository are included.
 Datum began at 0.1.0; PM integration is packaged as 0.2.0 for clean installed
-extension upgrades. No commit or push is implied. Git is a local prerequisite.
+extension upgrades. The explicit 2026-12-16 release request produced commit
+1ca64fb and its GitHub push; the later upload build is 0.2.2, unified Update is
+0.2.3 and repeatable example-file handling is 0.2.4. Git is a local prerequisite.
 Existing Reponator settings remain separate
 because Datum has its own extension identity. Preserve the upstream unpublished
 licensing status until the owner selects a distribution license.

@@ -2,21 +2,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
-import { prepareSyncRequest, normalizeConfig, redactSecrets, canonicalJSON } from './parallax-sync.mjs';
+import { prepareSyncRequest, redactSecrets } from './parallax-sync.mjs';
 import { collectProject, readJSON, writeJSON, sha } from './pm-collect.mjs';
+import { deliverAssets } from './pm-deliver.mjs';
+import { canonicalAPIURL, createAPI, discoverProject, listRecords, normalizeName } from './pm-connection.mjs';
 
-export function apiURL(value) {
-  const url = new URL(value);
-  if (!url.pathname.endsWith('/api/index.php') && !url.search) url.pathname = url.pathname.replace(/\/?$/, '/') + 'api/index.php';
-  return normalizeConfig({ schemaVersion: 1, apiUrl: url.toString(), externalProjectId: 'validate' }).apiUrl;
-}
+export const apiURL = canonicalAPIURL;
 function localPath(root, relative) {
   const result = path.resolve(root, relative);
   const rel = path.relative(root, result);
   if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('PM files must remain inside the project root.');
   return result;
 }
-async function safeDirectory(root, directory) {
+async function safeDirectory(root, directory, create = true) {
   const relative = path.relative(root, directory);
   let current = root;
   for (const part of relative.split(path.sep)) {
@@ -24,9 +22,56 @@ async function safeDirectory(root, directory) {
     try { if ((await fs.lstat(current)).isSymbolicLink()) throw new Error('PM configuration directories cannot be symbolic links.'); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
-  await fs.mkdir(directory, { recursive: true });
+  if (create) await fs.mkdir(directory, { recursive: true });
 }
-const normalizeName = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase();
+
+async function projectNames(root) {
+  const pkg = await readJSON(path.join(root, 'package.json'), {});
+  const seed = await readJSON(path.join(root, 'tools/project-mgmt/manifest.json'), {});
+  return [...new Set([pkg.displayName, pkg.name, seed.project?.displayName, seed.project?.name, path.basename(root)].filter(value => typeof value === 'string' && value.trim()))];
+}
+const contextStart = '<!-- datum-pm-context -->';
+const contextEnd = '<!-- /datum-pm-context -->';
+function contextBody(prefix, suffix, source) {
+  const budget = 50000 - prefix.length - suffix.length - contextEnd.length - 2;
+  if (budget < 1000) throw new Error('The manual portal description leaves too little room for managed context. Shorten it before updating; its text was preserved.');
+  return prefix + source.slice(0, budget) + '\n' + contextEnd + suffix;
+}
+function projectContext(portal, source) {
+  const start = portal.indexOf(contextStart), end = start < 0 ? -1 : portal.indexOf(contextEnd, start);
+  const prefix = (start < 0 ? portal.trimEnd() + (portal ? '\n\n' : '') : portal.slice(0, start)) + contextStart + '\n';
+  const suffix = end < 0 ? '' : portal.slice(end + contextEnd.length);
+  return { prefix, suffix, body: contextBody(prefix, suffix, source) };
+}
+
+export async function inspectProject(options = {}) {
+  const root = path.resolve(options.root || process.cwd());
+  const metadata = await readJSON(path.join(root, '.datum/pm-integration.json'), {});
+  if (metadata.provider === 'none' && !options.config) return { provider: 'none', skipped: true, reason: 'PM Integration is None.' };
+  if (metadata.provider === 'custom' && !options.config) throw new Error('Custom connection inspection belongs to its adapter contract; no Parallax request was sent.');
+  const relative = options.config || metadata.configPath || '.parallax/config.json';
+  const file = localPath(root, relative);
+  await safeDirectory(root, path.dirname(file), false);
+  try { if ((await fs.lstat(file)).isSymbolicLink()) throw new Error('The private PM config cannot be a symbolic link.'); }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const config = await readJSON(file, {});
+  const prior = await readJSON(path.join(path.dirname(file), 'state.json'), {});
+  if (!config.projectId && typeof prior.projectId === 'string') config.projectId = prior.projectId;
+  const token = (options.env || process.env)[config.tokenEnv || 'PARALLAX_API_TOKEN'] || config.apiKey;
+  if (!config.apiUrl || !token) throw new Error('The saved Parallax URL or credential is missing.');
+  const secrets = [token, config.apiKey].filter(Boolean);
+  try {
+    const apiUrl = canonicalAPIURL(config.apiUrl);
+    const call = createAPI({ apiUrl, token, secrets, request: options.fetch || globalThis.fetch, timeoutMs: options.timeoutMs });
+    const capabilities = await call('capabilities');
+    const result = await discoverProject({ config, names: await projectNames(root), call, recover: true, inspect: true, previouslyLinked: !!prior.lastSuccess, pageSize: capabilities.limits?.pageSize || 100 });
+    const summary = project => project ? { id: project.id, name: project.name, revision: project.revision } : undefined;
+    const output = { apiUrl, configuredProjectId: config.projectId, project: summary(result.project), matchedBy: result.matchedBy,
+      unavailableId: !!result.unavailableId, projects: result.projects.map(summary), matches: result.matches.map(summary), canCreate: !!capabilities.scopes?.includes('projects.create') };
+    if (secrets.some(secret => JSON.stringify(output).includes(secret))) throw new Error('The API returned credential-bearing identity data.');
+    return output;
+  } catch (error) { throw new Error(redactSecrets(error.message || error, secrets)); }
+}
 
 export async function syncProject(options = {}) {
   const root = path.resolve(options.root || process.cwd());
@@ -50,16 +95,21 @@ export async function syncProject(options = {}) {
   let locked = false;
   const lock = path.join(directory, 'sync.lock');
   let collected;
+  let deliveryContext, deliveryResult, deliveryAttempted = false;
   const redact = value => redactSecrets(value, secrets);
   async function pending(error) {
-    await writeJSON(path.join(directory, 'pending.json'), { schemaVersion: 1, pending: true, updatedAt: new Date().toISOString(), error: redact(error.message || error), taskCount: collected?.manifest.tasks.length || 0, assetCount: collected?.assets.assets.length || 0 }, true);
+    const old = await readJSON(path.join(directory, 'pending.json'), {});
+    await writeJSON(path.join(directory, 'pending.json'), { schemaVersion: 1, pending: true, tasksPending: options.assetsOnly ? !!(old.tasksPending ?? old.pending) : true,
+      deliveryPending: !!deliveryResult?.queuedAssets, updatedAt: new Date().toISOString(), error: redact(error.message || error), taskCount: collected?.manifest.tasks.length || 0, assetCount: collected?.assets.assets.length || 0 }, true);
   }
+  async function runDelivery() { deliveryAttempted = true; deliveryResult = await deliveryContext(); return deliveryResult; }
   try {
     try { await fs.writeFile(lock, JSON.stringify({ pid: process.pid, createdAt: new Date().toISOString() }), { flag: 'wx', mode: 0o600 }); locked = true; }
     catch (error) { if (error.code === 'EEXIST') throw new Error('Another PM sync is running. If a previous process crashed, review and remove the project-local sync.lock before retrying.'); throw error; }
     collected = await collectProject(root, directory);
     if (options.collectOnly) return { collected: true, tasks: collected.manifest.tasks.length, queuedAssets: collected.assets.assets.length };
     if (customProvider) {
+      if (options.assetsOnly) throw new Error('Custom delivery belongs to the supplied adapter; use pm:sync.');
       if (!config.apiUrl || !token) throw new Error('Configure the Custom API URL and local API key before syncing.');
       const endpoint = new URL(config.apiUrl);
       if (endpoint.username || endpoint.password || endpoint.hash || [...endpoint.searchParams.keys()].some(key => /token|key|password|secret|authorization/i.test(key)) || (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname)))) throw new Error('Custom PM integration requires a credential-free HTTPS URL (or loopback HTTP).');
@@ -73,61 +123,44 @@ export async function syncProject(options = {}) {
     }
     if (!config.apiUrl) throw new Error('Configure the Parallax API URL in the private project config.');
     config.apiUrl = apiURL(config.apiUrl);
+    const priorState = await readJSON(path.join(directory, 'state.json'), {});
+    if (!config.projectId && typeof priorState.projectId === 'string') config.projectId = priorState.projectId;
     config.externalProjectId ||= `datum:${randomUUID()}`;
     // Persist identity before any request so lost responses and retries use the
     // same external project ID, even on the very first registration.
     await writeJSON(configFile, config, true);
     if (!token || /[\r\n]/.test(token)) throw new Error('Configure the local apiKey or token environment variable before syncing.');
     const publicConfig = () => ({ schemaVersion: 1, apiUrl: config.apiUrl, ...(config.projectId ? { projectId: config.projectId } : { externalProjectId: config.externalProjectId }), tokenEnv: config.tokenEnv || 'PARALLAX_API_TOKEN' });
-    async function call(resource, method = 'GET', body, parameters = {}) {
-      const url = new URL(config.apiUrl); url.searchParams.set('resource', resource);
-      for (const [key, value] of Object.entries(parameters)) if (value !== undefined) url.searchParams.set(key, String(value));
-      const serialized = body === undefined ? undefined : canonicalJSON(body);
-      if (serialized && secrets.some(secret => serialized.includes(secret))) throw new Error('A credential appears in the PM payload; remove it from project content.');
-      const response = await request(url, { method, redirect: 'error', signal: AbortSignal.timeout(options.timeoutMs || 15000), headers: { Authorization: `Bearer ${token}`, ...(serialized ? { 'Content-Type': 'application/json', 'Idempotency-Key': `datum-${sha(serialized)}` } : {}) }, ...(serialized ? { body: serialized } : {}) });
-      let envelope;
-      try { envelope = await response.json(); } catch { throw new Error(`Parallax returned unreadable JSON (HTTP ${response.status}). Verify the API URL and contract.`); }
-      if (!response.ok) {
-        const error = new Error(redact(`Parallax HTTP ${response.status}: ${envelope.error?.message || envelope.error || 'Request failed.'}${envelope.error?.details ? ' ' + JSON.stringify(envelope.error.details).slice(0, 4000) : ''}`));
-        error.status = response.status;
-        throw error;
-      }
-      if (envelope.apiVersion !== '1' || !envelope.data) throw new Error('The server does not match the supplied Parallax API v1 contract.');
-      return envelope.data;
-    }
+    const call = createAPI({ apiUrl: config.apiUrl, token, secrets, request, timeoutMs: options.timeoutMs });
     const capabilities = await call('capabilities');
-    if (!capabilities.resources?.includes('project-sync') || !capabilities.features?.atomicSync) throw new Error('The server does not advertise atomic project/task sync.');
+    if (!options.assetsOnly && (!capabilities.resources?.includes('project-sync') || !capabilities.features?.atomicSync)) throw new Error('The server does not advertise atomic project/task sync.');
+    if (options.assetsOnly && !config.projectId) throw new Error('Asset-only delivery requires a configured canonical projectId.');
     const pageSize = Math.min(100, capabilities.limits?.pageSize || 100);
-    async function list(resource, params) {
-      const items = [], cursors = new Set();
-      let cursor;
-      do {
-        const page = await call(resource, 'GET', undefined, { ...params, limit: pageSize, cursor });
-        if (!Array.isArray(page.items)) throw new Error(`Invalid ${resource} listing from Parallax.`);
-        items.push(...page.items);
-        cursor = page.nextCursor;
-        if (cursor && cursors.has(cursor)) throw new Error('Parallax pagination repeated a cursor.');
-        if (cursor) cursors.add(cursor);
-        if (cursors.size > 1000) throw new Error('Parallax discovery exceeded 1,000 pages.');
-      } while (cursor);
-      return items;
-    }
-    let project, resolvedByExternal = false;
-    if (config.projectId) project = await call('project', 'GET', undefined, { id: config.projectId });
-    else {
-      try { project = await call('project', 'GET', undefined, { externalId: config.externalProjectId }); resolvedByExternal = true; }
-      catch (error) { if (error.status !== 404) throw error; }
-      if (!project) {
-        const matching = (await list('projects', {})).filter(candidate => normalizeName(candidate.name) === normalizeName(collected.manifest.project.fields.name));
-        if (matching.length > 1) throw new Error('Multiple Parallax projects match this name. Set the intended canonical projectId in the local config before syncing.');
-        project = matching[0];
+    const list = (resource, params) => listRecords(call, resource, params, pageSize);
+    const names = await projectNames(root);
+    const discovery = await discoverProject({ config, names, call, pageSize, recover: !!options.adopt, previouslyLinked: !!priorState.lastSuccess });
+    let project = discovery.project;
+    const resolvedByExternal = discovery.matchedBy === 'externalId';
+    if (!project && capabilities.scopes && !capabilities.scopes.includes('projects.create')) throw new Error('No accessible Parallax project matches this repository. Select its existing project in the integration access list; registration requires projects.create. No project was created.');
+    if (project?.id && !options.dryRun) { config.projectId = project.id; await writeJSON(configFile, config, true); }
+    const deliveryName = collected.manifest.project.fields.name;
+    deliveryContext = () => deliverAssets({ root, directory, queue: collected.assets, projectId: config.projectId || project?.id,
+      projectName: deliveryName, capabilities, call, commit: collected.commit, dryRun: !!options.dryRun, secrets, redact });
+    if (options.assetsOnly) {
+      const result = await runDelivery();
+      if (result.warnings.length) throw new Error('Delivery pending: ' + result.warnings.join('; '));
+      if (!options.dryRun) {
+        const old = await readJSON(path.join(directory, 'pending.json'), {});
+        const tasksPending = !!(old.tasksPending ?? old.pending);
+        await writeJSON(path.join(directory, 'pending.json'), { ...old, schemaVersion: 1, pending: tasksPending, tasksPending, deliveryPending: result.queuedAssets > 0, projectId: config.projectId, queuedAssets: result.queuedAssets }, true);
       }
-      project = project?.project || project;
-      if (project?.id && !options.dryRun) { config.projectId = project.id; await writeJSON(configFile, config, true); }
+      return { projectId: config.projectId, tasks: 0, ...result, dryRun: !!options.dryRun };
     }
-    project = project?.project || project;
     const stateFile = path.join(directory, 'state.json');
     const state = await readJSON(stateFile, { schemaVersion: 1, adopted: false });
+    const credentialFingerprint = sha('datum-credential-binding-v1:' + token);
+    const credentialChanged = !!state.lastSuccess && state.credentialFingerprint !== credentialFingerprint;
+    if (credentialChanged && !options.adopt) throw new Error('PM credentials changed or binding predates credential tracking. Review existing task bindings with Datum: Update Current Project or pm:sync --reconcile before task writes. Asset delivery remains independent.');
     if (resolvedByExternal || project?.externalId === config.externalProjectId) state.adopted = true;
     const manifest = collected.manifest;
     const sourceById = new Map(manifest.tasks.map(task => [task.externalId, task]));
@@ -140,15 +173,19 @@ export async function syncProject(options = {}) {
       visiting.delete(task.externalId); visited.add(task.externalId); ordered.push(task);
     }
     manifest.tasks.forEach(visit); manifest.tasks = ordered;
-    if (project?.id && !config.projectId) config = { ...config, projectId: project.id };
-    if (project?.id && !state.adopted) {
+    if (project?.id && config.projectId !== project.id) config = { ...config, projectId: project.id };
+    if (!project && manifest.project) { state.projectPrefix = contextStart + '\n'; state.projectSuffix = ''; }
+    if (project?.id && (options.adopt || !state.adopted || credentialChanged)) {
       if (options.adopt) {
         // Initial Create/Add/Upgrade is explicit baseline adoption. Subsequent unattended
         // builds never refresh revisions to bypass a manual/source conflict.
         manifest.project.expectedRevision = project.revision;
-        const marker = '<!-- datum-pm-context -->';
-        state.projectPrefix = project.body ? (project.body.includes(marker) ? project.body.split(marker)[0] + marker + '\n' : project.body + '\n\n' + marker + '\n') : '';
-        manifest.project.fields.body = (state.projectPrefix + manifest.project.fields.body).slice(0, 50000);
+        const context = projectContext(project.body || '', manifest.project.fields.body);
+        state.projectPrefix = context.prefix; state.projectSuffix = context.suffix;
+        state.projectName = project.name;
+        manifest.project.fields.name = project.name;
+        manifest.project.fields.body = context.body;
+        if (!options.dryRun) await writeJSON(path.join(directory, 'reconciliation.json'), { schemaVersion: 1, capturedAt: new Date().toISOString(), projectId: project.id, projectBefore: project }, true);
         const existingTasks = await list('tasks', { projectId: project.id });
         for (const task of manifest.tasks) {
           const candidates = existingTasks.filter(other => other.externalId === task.externalId || (!other.externalId && normalizeName(other.fields?.title) === normalizeName(task.fields.title)));
@@ -160,7 +197,8 @@ export async function syncProject(options = {}) {
         // explicit Add/Upgrade reconciliation establishes its baseline.
         delete manifest.project;
       }
-    } else if (state.projectPrefix && manifest.project) manifest.project.fields.body = (state.projectPrefix + manifest.project.fields.body).slice(0, 50000);
+    } else if (state.projectPrefix && manifest.project) manifest.project.fields.body = contextBody(state.projectPrefix, state.projectSuffix || '', manifest.project.fields.body);
+    if (state.projectName && manifest.project) manifest.project.fields.name = state.projectName;
     const maximum = Math.max(1, Math.min(50, capabilities.limits?.syncTasks || 50));
     const requestBytes = Math.min(1024 * 1024, capabilities.limits?.requestBytes || 1024 * 1024);
     const batches = [];
@@ -199,10 +237,18 @@ export async function syncProject(options = {}) {
       for (const task of sourceTasks.tasks) { delete task.id; delete task.expectedRevision; }
       if (sourceTasks.project) delete sourceTasks.project.expectedRevision;
       await writeJSON(path.join(directory, 'tasks.json'), sourceTasks);
-      await writeJSON(path.join(directory, 'pending.json'), { schemaVersion: 1, pending: false, projectId: config.projectId, queuedAssets: collected.assets.assets.length }, true);
+      state.credentialFingerprint = credentialFingerprint;
+      await writeJSON(stateFile, state, true);
     }
-    return { projectId: config.projectId || project?.id, tasks: count, queuedAssets: collected.assets.assets.length, dryRun: !!options.dryRun };
+    const delivery = options.skipAssets ? { deliveredAssets: 0, queuedAssets: collected.assets.assets.filter(item => item.status !== 'synced').length, warnings: [] } : await runDelivery();
+    if (delivery.warnings.length) throw new Error('Project/tasks synchronized; delivery pending: ' + delivery.warnings.join('; '));
+    if (!options.dryRun) await writeJSON(path.join(directory, 'pending.json'), { schemaVersion: 1, pending: false, tasksPending: false, deliveryPending: delivery.queuedAssets > 0, projectId: config.projectId, queuedAssets: delivery.queuedAssets }, true);
+    return { projectId: config.projectId || project?.id, tasks: count, ...delivery, dryRun: !!options.dryRun };
   } catch (error) {
+    if (locked && deliveryContext && !deliveryAttempted && config.projectId && !options.dryRun && !options.skipAssets) {
+      try { const result = await runDelivery(); error.message += ` Delivery: ${result.deliveredAssets} synchronized; ${result.queuedAssets} queued.${result.warnings.length ? ' ' + result.warnings.join('; ') : ''}`; }
+      catch (deliveryError) { error.message += ' Delivery also pending: ' + redact(deliveryError.message); }
+    }
     if (locked) await pending(error);
     throw new Error(redact(error.message || error));
   } finally { if (locked) await fs.rm(lock, { force: true }); }
@@ -212,15 +258,16 @@ export async function runSyncCLI(args = process.argv.slice(2), options = {}) {
   const afterBuild = args.includes('--after-build');
   const log = options.log || (value => process.stdout.write(value + '\n'));
   try {
-    const flags = new Set(['--after-build', '--dry-run', '--collect-only', '--adopt', '--help']);
+    const flags = new Set(['--after-build', '--dry-run', '--collect-only', '--assets-only', '--adopt', '--reconcile', '--inspect', '--skip-assets', '--help']);
     for (let index = 0; index < args.length; index++) {
       if (args[index] === '--config') { if (!args[index + 1] || args[index + 1].startsWith('--')) throw new Error('--config requires a project-local path.'); index++; }
       else if (!flags.has(args[index])) throw new Error('Unknown PM sync option. Use --help for supported options; no request was sent.');
     }
-    if (args.includes('--help')) { log('PM sync: [--config PROJECT_PATH] [--dry-run] [--collect-only] [--adopt] [--after-build]. Dry runs never change portal records; collect-only makes no requests.'); return 0; }
+    if (args.includes('--help')) { log('PM sync: [--config PROJECT_PATH] [--dry-run] [--collect-only] [--assets-only] [--reconcile|--adopt] [--inspect] [--skip-assets] [--after-build]. Dry runs send no binary bytes and never change portal records; collect-only makes no requests.'); return 0; }
     const configIndex = args.indexOf('--config');
-    const result = await syncProject({ ...options, ...(configIndex >= 0 ? { config: args[configIndex + 1] } : {}), dryRun: args.includes('--dry-run'), collectOnly: args.includes('--collect-only'), adopt: args.includes('--adopt') });
-    log(result.skipped ? `PM sync skipped: ${result.reason}` : `PM sync ${result.dryRun ? 'dry run' : result.collected ? 'collected' : 'complete'}: ${result.tasks || 0} tasks; ${result.queuedAssets || 0} assets/releases queued${result.projectId ? '; project ' + result.projectId : ''}.`);
+    if (args.includes('--inspect')) { log(JSON.stringify(await inspectProject({ ...options, ...(configIndex >= 0 ? { config: args[configIndex + 1] } : {}) }))); return 0; }
+    const result = await syncProject({ ...options, ...(configIndex >= 0 ? { config: args[configIndex + 1] } : {}), dryRun: args.includes('--dry-run'), collectOnly: args.includes('--collect-only'), assetsOnly: args.includes('--assets-only'), adopt: args.includes('--adopt') || args.includes('--reconcile'), skipAssets: args.includes('--skip-assets') });
+    log(result.skipped ? `PM sync skipped: ${result.reason}` : `PM sync ${result.dryRun ? 'dry run' : result.collected ? 'collected' : 'complete'}: ${result.tasks || 0} tasks; ${result.deliveredAssets || 0} assets/releases synchronized; ${result.queuedAssets || 0} queued${result.projectId ? '; project ' + result.projectId : ''}.`);
     return 0;
   } catch (error) {
     log(`${afterBuild ? 'PM sync warning (build succeeded; pending work retained)' : 'PM sync failed'}: ${error.message}`);

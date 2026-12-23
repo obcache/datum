@@ -1,10 +1,10 @@
 # Project Handoff
 
-Generated: 2026-12-16T11:50:41.003Z
+Generated: 2026-12-23T14:37:33.865Z
 
 ## Summary
 
-Public README rewritten for Datum users, DCF/portal synergy and portable handoffs across chats, coding agents and models. Current project/task sync is separated from planned portal multi-select aggregate handoff export and upcoming asset/release delivery. Maintainer content remains under docs/developer. Release 0.2.1: type checks, all 67 tests, package/deploy checks and README/manifest review passed; dist/datum-0.2.1.vsix rebuilt with new README. Requested local commit includes existing staged PM feature and current documentation; no push requested. Build PM sync reported project-body HTTP 409, preserved portal edit and retained pending state. Asset/release contract now available read-only at E:/Production/Coding/snbparallax/tools/integrations/openapi.json and docs/developer/integration-api.md; deployed portal advertises 0.8.1. Current token has project/task scopes only; user is preparing a new integration with assets.read/write and releases.read/write. Preserve projectId/externalProjectId, keep credentials private, and reconcile new integration mappings explicitly to avoid task duplication. Next phase begins after this commit: implement resumable verified binary uploads plus private asset/release metadata, tests, repeated-sync idempotency and live verification once the user replies configured. No messaging/calendar or aggregate-handoff UI implementation in this slice. No database migrations.
+Datum 0.2.4 fixes the screenshot's actual blocker: Preserved a locally edited integration file: .parallax/config.example.json. The user clarified their reconciliation description was a paraphrase and reports three projects affected. Do not claim pending uploads caused it or that the historical editing process was identified. Sync does not write reference examples. Update now preserves customized/untracked .parallax/.pm config.example.json without blocking managed client refresh or claiming a new hash; reports preserved paths; tolerates BOM/LF/CRLF for managed text ownership and avoids cosmetic rewrites. Genuine edited integration code still blocks before public writes; Custom adapters remain preserved. PROJECT_FUNCTIONALITY, plan, ledger, public README, UserGuide, PM template/generated guide, build/testing docs and manifest describe the policy. Source changes are in projectUpgrade.ts, currentProject.ts output and pmScaffold.ts guide. Seven installer regressions plus one UI regression bring all tests to 103 passing; five new regressions failed on old installer with the screenshot's error. Type checks, package/deploy checks, synchronized version inventory and diff checks passed. dist/datum-0.2.4.vsix rebuilt: 64 entries, 346317 bytes. Archive excludes private configs and both known real tokens; runtime source mirrors match. Isolated extracted-VSIX-only Parallax and Custom Update -> failed sync -> Update passed with byte-identical examples/config IDs/keys/task manifests/pending records/upload resume state; repeat installation wrote zero files. No neighboring project was modified this turn. No database/application migration. Install and reload VSIX then Update older projects. Root PM binding review warning persists; package hooks succeeded and independent delivery uploaded new unlisted artifact; seven unsupported originals remain pending. pm:collect refreshed 55 source tasks locally. No queue reset or credential changes. No commit/push requested for this phase; existing uncommitted 0.2.2/0.2.3 work remains with new 0.2.4 correction. Last actual commit is 1ca64fb on main, previously pushed to remote datum (no origin). Previous 0.2.3 work: one visible Update command, old Add/Upgrade IDs hidden aliases; valid saved local/environment credentials/URLs/Custom contracts reused; read-only inspection, base/full URL normalization, canonical identity recovery through authorized verified discovery, explicit selection for ambiguity. Reconciliation works on already-adopted projects, preserves manual portal names/text and backs up prior description; normal sync retains field conflicts. Update stages assets with --reconcile --skip-assets; build/package and pm:upload deliver separately. Curationist original evidence in ignored .tmp/curationist-404-evidence showed valid GET 200 and old adopted-client body 409, not reproduced 404. Real Curationist upgraded without prompts, 46 source tasks, all 25 prior task IDs retained, normal sync succeeded; application version/scripts and 36 dirty app files preserved. Do not overwrite app work. Root custom thin wrapper remains deliberate; generic root Update may need review. Keep actual API credentials in ignored project-local config and out of logs/artifacts. Deferred project slug/dot speculation remains out of scope. Artwork delivery stays additive reference/screenshot, never selects exclusive primary artwork role or changes existing roles. Releases remain unlisted; no publication, messaging or deletion. Preserve all private evidence/configs and durable source task markers.
 
 ## Current Branch
 
@@ -12,72 +12,54 @@ main
 
 ## Working Tree
 
-A  .datum/pm-integration.json
-M  .gitignore
-A  .parallax/config.example.json
-AM .parallax/tasks.json
-M  .vscodeignore
-M  AGENTS.md
-MM PROJECT_FUNCTIONALITY.md
-MM README.md
-MM VERSION
-M  docs/PROJECT_FOUNDATION.md
-MM docs/dev-ledger.md
-M  docs/developer/build.md
-A  docs/developer/pm-integration.md
-M  docs/developer/testing.md
-M  docs/developer/versioning.md
-M  docs/developer/workflow.md
-M  docs/handoffs/HANDOFF.md
-A  docs/integration-client/README.md
-A  docs/integration-client/openapi.json
-A  docs/integration-client/parallax-sync.mjs
-A  docs/integration-client/scaffold/.parallax/config.example.json
-A  docs/integration-client/scaffold/.parallax/tasks.example.json
-A  docs/integration-client/scaffold/AGENTS.portal-snippet.md
-MM docs/planning/To-do.md
-MM docs/user/UserGuide.md
-MM package-lock.json
-MM package.json
-M  resources/docs/DEVOPS_WORKFLOW.md
-M  resources/inno/build-inno.cjs
-A  resources/pm/CLIENT.md
-A  resources/pm/openapi.json
-A  resources/pm/parallax-sync.mjs
-A  resources/pm/pm-collect.mjs
-A  resources/pm/pm-custom.mjs
-A  resources/pm/pm-sync.mjs
-M  src/builder.ts
-M  src/builderPanel.ts
-M  src/builderPreferences.ts
-A  src/currentProject.ts
-M  src/extension.ts
-M  src/inno.ts
-M  src/input.ts
-M  src/interchange.ts
-A  src/pmIntegration.ts
-A  src/pmScaffold.ts
-A  src/projectUpgrade.ts
-M  src/scaffold.ts
-M  src/types.ts
-M  src/webview/main.ts
-M  tests/builderPanel.test.cjs
-M  tests/datum.test.cjs
-A  tests/github.test.cjs
-M  tests/inno.test.cjs
-A  tests/pm.test.cjs
-M  tools/build-assets.cjs
-M  tools/check-artifact.cjs
-A  tools/integrations/CLIENT.md
-A  tools/integrations/openapi.json
-A  tools/integrations/parallax-sync.mjs
-A  tools/integrations/pm-sync.mjs
-M  tools/project-mgmt/foundation.json
-M  tools/project-mgmt/manifest.json
-M  tools/project-mgmt/todo.js
+M .datum/pm-integration.json
+ M .gitignore
+ M .parallax/tasks.json
+ M PROJECT_FUNCTIONALITY.md
+ M README.md
+ M VERSION
+ M docs/PROJECT_FOUNDATION.md
+ M docs/dev-ledger.md
+ M docs/developer/build.md
+ M docs/developer/pm-integration.md
+ M docs/developer/testing.md
+ M docs/developer/versioning.md
+ M docs/developer/workflow.md
+ M docs/handoffs/HANDOFF.md
+ M docs/integration-client/README.md
+ M docs/integration-client/openapi.json
+ M docs/planning/To-do.md
+ M docs/user/UserGuide.md
+ M package-lock.json
+ M package.json
+ M resources/pm/CLIENT.md
+ M resources/pm/openapi.json
+ M resources/pm/pm-collect.mjs
+ M resources/pm/pm-sync.mjs
+ M src/currentProject.ts
+ M src/extension.ts
+ M src/pmIntegration.ts
+ M src/pmScaffold.ts
+ M src/projectUpgrade.ts
+ M tools/build-assets.cjs
+ M tools/check-artifact.cjs
+ M tools/integrations/CLIENT.md
+ M tools/integrations/openapi.json
+ M tools/project-mgmt/foundation.json
+ M tools/project-mgmt/manifest.json
+?? docs/integration-client/API.md
+?? resources/pm/API.md
+?? resources/pm/pm-connection.mjs
+?? resources/pm/pm-deliver.mjs
+?? tests/currentProject.test.cjs
+?? tests/pm-delivery.test.cjs
+?? tests/pm-recovery.test.cjs
+?? tests/projectUpgrade.test.cjs
+?? tools/integrations/API.md
 
 ## Recent Commits
 
+1ca64fb feat: add Parallax sync and document the portable agent handoff cycle
 98ad7de cutover from https://github.com/obcache/reponator
 91b52c6 chore: bootstrap project foundation
 
@@ -211,8 +193,14 @@ Datum uses Parallax for its own project/task sync. New projects default to None.
 PM is an outbound build-tool integration, not a hosted Datum API or login.
 Private config/state are inside the project root and excluded from Git/artifacts.
 Creation and successful builds sync project/tasks; unavailable sync warns and keeps
-pending changes. Assets/releases are queued until advertised routes exist. Custom
+pending changes. Parallax supports verified, scoped asset uploads and unlisted
+release drafts; unsupported formats remain queued. Custom
 providers receive a reference contract and adapter hook. See docs/developer/pm-integration.md.
+
+Datum: Update Current Project adds/upgrades the framework in a trusted workspace,
+reusing saved connection data and verifying PM identity before reconciliation.
+Legacy Add/Upgrade command IDs remain aliases. Project application/runtime and
+version inventory remain owned by that project; installation never replaces them.
 
 
 ## Planning Snapshot
@@ -221,17 +209,31 @@ providers receive a reference contract and adapter hook. See docs/developer/pm-i
 
 ## Current Objective
 
-- [~] Publish a user-facing Datum workflow story, commit the current release, then <!-- pm:todo:0009cf10-9cf3-4cb3-80fd-bd61deabb3f6 -->
+- [x] Make Update repeatable when existing PM config examples differ from ownership hashes. <!-- pm:todo:8fc8a717-839a-48bd-90e2-970f0161eb39 -->
+
+- [x] Fix existing-project PM recovery and deliver one state-aware Update command. <!-- pm:todo:64a9e51a-b7b4-424c-893c-8eb40c1148a1 -->
+
+- [x] Publish a user-facing Datum workflow story, commit the current release, then <!-- pm:todo:0009cf10-9cf3-4cb3-80fd-bd61deabb3f6 -->
   implement Parallax asset/release delivery against the updated API contract.
 
 ## Next Actions
 
+- [x] Reproduce example-file blocking with pending sync and Windows formatting changes. <!-- pm:todo:f84da099-8ca6-4c66-837a-a5166656b7b6 -->
+- [x] Preserve custom examples, tolerate text encoding changes and keep code-edit protection. <!-- pm:todo:e8959b0e-c95f-4d95-854d-ad9a6bceea71 -->
+- [x] Validate repeat Update/sync flows and package a corrected VSIX with durable context. <!-- pm:todo:f58b6fb6-2816-40c8-bf11-caff21ab2d44 -->
+
+- [x] Capture Curationist evidence and trace the actual failure without altering it. <!-- pm:todo:5e442a50-6b60-4d08-bb01-b2a5af6ca662 -->
+- [x] Implement connection/identity recovery and explicit conflict-safe reconciliation. <!-- pm:todo:69954cd1-9521-4858-ab84-f37d040c81f8 -->
+- [x] Merge Add/Upgrade with saved settings reuse and compatibility aliases. <!-- pm:todo:12fe84dd-d16a-4b17-afbe-7965760b1192 -->
+- [x] Validate fixtures, copied Curationist state, live recovery and packaged extension. <!-- pm:todo:50891082-e8da-4214-adfe-0ee0ba5181ed -->
+- [x] Update user/developer docs, manifest, ledger and handoff. <!-- pm:todo:f130bc15-8f96-470e-8eda-afa7fe9ae577 -->
+
 - [x] Rewrite README around DCF, portable agent handoffs and the nearly closed <!-- pm:todo:605a6843-f040-436d-9e89-2d7a6f81edc9 -->
   DevOps loop; distinguish current sync from planned portal handoff export.
 - [x] Validate and commit the current PM feature and README with a patch bump. <!-- pm:todo:9325ec85-3d5d-47ce-9060-298c451a0c5f -->
-- [ ] Integrate asset/release uploads with private retry state and contract tests. <!-- pm:todo:c8baa700-9460-4d27-8fbc-9b1922b30fa3 -->
-- [ ] Verify live upload idempotency after asset/release permissions are configured. <!-- pm:todo:aafc94f2-d8cf-42d4-a9ff-1fda0e6b7efb -->
-- [ ] Reconcile documentation, packaged artifacts and handoff for the upload slice. <!-- pm:todo:ed6e267a-e269-4a38-9336-997132259eae -->
+- [x] Integrate asset/release uploads with private retry state and contract tests. <!-- pm:todo:c8baa700-9460-4d27-8fbc-9b1922b30fa3 -->
+- [x] Verify live upload idempotency after asset/release permissions are configured. <!-- pm:todo:aafc94f2-d8cf-42d4-a9ff-1fda0e6b7efb -->
+- [x] Reconcile documentation, packaged artifacts and handoff for the upload slice. <!-- pm:todo:ed6e267a-e269-4a38-9336-997132259eae -->
 
 ## Completed PM Integration
 
@@ -265,6 +267,9 @@ providers receive a reference contract and adapter hook. See docs/developer/pm-i
 - [x] Record results and generate a durable handoff. <!-- pm:todo:75a23597-e97f-4808-abb9-ce0e9696b0c4 -->
 
 ## Backlog
+
+- [ ] Review Datum project/task bindings after the new integration namespace and <!-- pm:todo:f47b83e8-886c-4079-b741-a6113e52ce0b -->
+  resolve the retained project-brief conflict when the user is ready.
 
 - [ ] Choose a public distribution license and Marketplace publisher before publishing. <!-- pm:todo:67fca266-192a-4f3a-ae13-625c1442f6ca -->
 - [ ] Exercise authenticated GitHub creation/recovery and macOS/Linux installation <!-- pm:todo:77e6af6c-b616-4d5f-b0cf-93dfacedf67e -->
